@@ -1,0 +1,18 @@
+{{- /* Splits "1 1/2 cups flour" into a numeric value and the rest of the line. Returns dict: value (float or nil), text, rest. */ -}}
+{{- $line := strings.TrimSpace . -}}
+{{- $m := findRESubmatch `^(\d+\s+\d+/\d+|\d+/\d+|\d*\.?\d+)\s*(.*)$` $line -}}
+{{- if $m -}}
+  {{- $qty := index $m 0 1 -}}
+  {{- $value := 0.0 -}}
+  {{- range split $qty " " -}}
+    {{- if strings.Contains . "/" -}}
+      {{- $f := split . "/" -}}
+      {{- $value = add $value (div (float (index $f 0)) (float (index $f 1))) -}}
+    {{- else if . -}}
+      {{- $value = add $value (float .) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- return dict "value" $value "text" $qty "rest" (index $m 0 2) -}}
+{{- else -}}
+  {{- return dict "value" nil "text" "" "rest" $line -}}
+{{- end -}}

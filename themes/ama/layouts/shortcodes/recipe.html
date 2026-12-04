@@ -1,23 +1,34 @@
-<!-- infrastructure -->
-<script src="//unpkg.com/alpinejs" defer></script>
- 
-<!-- recipe content -->
-<!-- todo: rename amoutn to multiplier-->
-<div 
-    class='recipe'
-    x-data='{ base: {{ .Get "default" }}, amount: 1 }'
-    x-init='$watch("base", base => { amount = base/ {{ .Get "default" }}; })'
-    >
-    <p>
-        Portion multiplier:
-        <button @click="base = 1">50%</button>
-        <button @click="base = 1.5">75%</button>
-        <button @click="base = 2">100%</button>
-        <button @click="base = 3">150%</button>
-        <button @click="base = 4">200%</button>
-        <!--<input type="number" x-model="base" />-->
-    </p>
-    <p>
-        {{.Inner}}
-    </p>
-</div>
+{{- /*
+  Ingredients are a plain markdown list, one per line, e.g. "- 1 1/2 cups flour".
+  A leading number (decimal, fraction or mixed) is scaled; the rest is left as written.
+  Front matter `yield: 20 crepes` is scaled the same way.
+*/ -}}
+{{- $yield := partial "recipe-qty.html" (.Page.Params.yield | default "") -}}
+{{- $lines := slice -}}
+{{- range split (strings.TrimSpace .Inner) "\n" -}}
+  {{- $l := strings.TrimSpace (strings.TrimPrefix "-" (strings.TrimSpace .)) -}}
+  {{- with $l }}{{ $lines = $lines | append . }}{{ end -}}
+{{- end -}}
+<script src="{{ "js/recipe.js" | relURL }}" defer></script>
+<section class="recipe">
+  <header>
+    {{- with .Page.Params.yield }}
+    <h3>Makes {{ with $yield.value }}<data value="{{ . }}">{{ $yield.text }}</data> {{ end }}{{ $yield.rest }}</h3>
+    {{- end }}
+    <fieldset class="scale" hidden>
+      <legend>Scale</legend>
+      {{- range seq 4 }}
+      <label><input type="radio" name="scale" value="{{ . }}"{{ if eq . 1 }} checked{{ end }}><span>{{ . }}×</span></label>
+      {{- end }}
+    </fieldset>
+  </header>
+  <ul>
+    {{- range $lines }}
+    {{- $i := partial "recipe-qty.html" . }}
+    <li>{{ with $i.value }}<data value="{{ . }}">{{ $i.text }}</data> {{ end }}{{ $i.rest }}</li>
+    {{- end }}
+  </ul>
+  <script type="application/ld+json">
+  {{- dict "@context" "https://schema.org" "@type" "Recipe" "name" .Page.Title "description" .Page.Params.summary "datePublished" (.Page.Date.Format "2006-01-02") "recipeYield" .Page.Params.yield "recipeIngredient" $lines | jsonify (dict "indent" "  ") | safeJS }}
+  </script>
+</section>
