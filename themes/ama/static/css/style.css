@@ -30,6 +30,13 @@ header#title {
 body.home {
     max-width: none;
     padding: 0;
+    /* Horizontal slide of the photo as the window narrows: 0% keeps the left edge
+       pinned (all the cropping happens on the right), 100% keeps the right edge
+       pinned. At 30%, each 10px of lost width takes 3px off the left, 7px off the right. */
+    --pic-shift: 30%;
+    /* soft white outline that keeps text readable over the photo without a harsh edge */
+    text-shadow: 1px 0 1px #fff, -1px 0 1px #fff, 0 1px 1px #fff, 0 -1px 1px #fff,
+        0 0 4px rgba(255, 255, 255, 0.9);
 }
 
 body.home > header#title {
@@ -45,14 +52,29 @@ body.home > header#title h2 {
     margin-top: 0;
 }
 
+/* Sized by viewport height only; 100lvh (the largest the viewport gets) keeps it
+   from rescaling on phones when the browser toolbar shows or hides. */
 body.home > article > #postpicture {
-    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
     width: 100%;
+    height: 100vh;
+    height: 100lvh;
+    z-index: -1;
 }
 
 body.home > article > #postpicture img {
     width: 100%;
+    height: 100%;
     max-width: none;
+    object-fit: cover;
+    object-position: var(--pic-shift) bottom;
+}
+
+/* clear the absolutely positioned site title */
+body.home > article > main {
+    padding-top: 4.5rem;
 }
 
 body.home > article > main,
