@@ -5,8 +5,8 @@
 */ -}}
 {{- $yield := partial "recipe-qty.html" (.Page.Params.yield | default "") -}}
 {{- $lines := slice -}}
-{{- range split (strings.TrimSpace .Inner) "\n" -}}
-  {{- $l := strings.TrimSpace (strings.TrimPrefix "-" (strings.TrimSpace .)) -}}
+{{- range split (trim .Inner " \t\r\n") "\n" -}}
+  {{- $l := trim (strings.TrimPrefix "-" (trim . " \t\r\n")) " \t\r\n" -}}
   {{- with $l }}{{ $lines = $lines | append . }}{{ end -}}
 {{- end -}}
 <script src="{{ "js/recipe.js" | relURL }}" defer></script>
