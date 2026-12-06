@@ -5,7 +5,21 @@
 
 html {
     font-size: 80%;
-    background-color: #f2f1eb;
+    background-color: #faf8f1;
+    /* British racing green */
+    --accent: #004225;
+}
+
+a {
+    color: var(--accent);
+}
+
+a:visited {
+    color: color-mix(in oklab, var(--accent) 65%, #777);
+}
+
+a:hover {
+    color: color-mix(in oklab, var(--accent) 70%, #3ca36c);
 }
 
 body {
@@ -30,6 +44,13 @@ header#title {
 body.home {
     max-width: none;
     padding: 0;
+    /* Horizontal slide of the photo as the window narrows: 0% keeps the left edge
+       pinned (all the cropping happens on the right), 100% keeps the right edge
+       pinned. At 30%, each 10px of lost width takes 3px off the left, 7px off the right. */
+    --pic-shift: 30%;
+    /* soft white outline that keeps text readable over the photo without a harsh edge */
+    text-shadow: 1px 0 1px #fff, -1px 0 1px #fff, 0 1px 1px #fff, 0 -1px 1px #fff,
+        0 0 4px rgba(255, 255, 255, 0.9);
 }
 
 body.home > header#title {
@@ -45,14 +66,29 @@ body.home > header#title h2 {
     margin-top: 0;
 }
 
+/* Sized by viewport height only; 100lvh (the largest the viewport gets) keeps it
+   from rescaling on phones when the browser toolbar shows or hides. */
 body.home > article > #postpicture {
-    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
     width: 100%;
+    height: 100vh;
+    height: 100lvh;
+    z-index: -1;
 }
 
 body.home > article > #postpicture img {
     width: 100%;
+    height: 100%;
     max-width: none;
+    object-fit: cover;
+    object-position: var(--pic-shift) bottom;
+}
+
+/* clear the absolutely positioned site title */
+body.home > article > main {
+    padding-top: 4.5rem;
 }
 
 body.home > article > main,
@@ -235,4 +271,104 @@ pre.code-snippet {
 .copy-code-button[data-state="error"] {
     border-color: #600;
     color: #600;
+}
+
+/* recipe */
+.recipe {
+    margin: 2rem 0;
+    padding: 1.2rem 1.6rem;
+    border: 1px solid color-mix(in oklab, currentColor 15%, transparent);
+    border-radius: 16px;
+    background: color-mix(in oklab, white 55%, transparent);
+    font-family: system-ui, sans-serif;
+}
+
+.recipe header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
+}
+
+.recipe h3 {
+    margin: 0;
+    font-size: 1.4rem;
+}
+
+.recipe .scale {
+    display: flex;
+    margin: 0 0 0 auto;
+    padding: 3px;
+    border: 0;
+    border-radius: 999px;
+    background: color-mix(in oklab, currentColor 8%, transparent);
+}
+
+.recipe .scale[hidden] {
+    display: none;
+}
+
+.recipe .scale legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.recipe .scale label {
+    cursor: pointer;
+}
+
+.recipe .scale input {
+    position: absolute;
+    opacity: 0;
+}
+
+.recipe .scale span {
+    display: block;
+    min-width: 3rem;
+    padding: 0.1rem 0.9rem;
+    border-radius: 999px;
+    text-align: center;
+    font-size: 1.1rem;
+    font-variant-numeric: tabular-nums;
+    transition: background 0.15s, color 0.15s;
+}
+
+.recipe .scale label:has(:checked) span {
+    background: var(--accent);
+    color: white;
+}
+
+.recipe .scale label:has(:focus-visible) span {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.recipe ul {
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.recipe li {
+    padding: 0.35rem 0;
+    border-top: 1px solid color-mix(in oklab, currentColor 10%, transparent);
+}
+
+.recipe data {
+    display: inline-block;
+    min-width: 3.5rem;
+    margin-right: 0.3rem;
+    text-align: right;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.recipe h3 data {
+    min-width: 0;
+    margin: 0;
+    color: var(--accent);
 }
