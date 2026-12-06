@@ -5,7 +5,21 @@
 
 html {
     font-size: 80%;
-    background-color: #f2f1eb;
+    background-color: #faf8f1;
+    /* British racing green */
+    --accent: #004225;
+}
+
+a {
+    color: var(--accent);
+}
+
+a:visited {
+    color: color-mix(in oklab, var(--accent) 65%, #777);
+}
+
+a:hover {
+    color: color-mix(in oklab, var(--accent) 70%, #3ca36c);
 }
 
 body {
@@ -261,7 +275,6 @@ pre.code-snippet {
 
 /* recipe */
 .recipe {
-    --accent: #004225;
     margin: 2rem 0;
     padding: 1.2rem 1.6rem;
     border: 1px solid color-mix(in oklab, currentColor 15%, transparent);
