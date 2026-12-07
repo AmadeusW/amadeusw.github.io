@@ -96,7 +96,7 @@ ffmpeg -f concat -safe 0 -i concat.txt -c copy combined_timelapse.mp4
 ## Demo
 
 ### Daytime - Monsterra
-<iframe width="560" height="315" src="https://www.youtube.com/embed/rb2iUgCUimU?si=HC1Gd8CUQwP-jsJF" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+{{< youtube rb2iUgCUimU >}}
 
 ### Nighttime - Southern Sky
-<iframe width="560" height="315" src="https://www.youtube.com/embed/Rs0pl7wv1-U?si=mM9P_PAVJlNEB9e5" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+{{< youtube Rs0pl7wv1-U >}}
