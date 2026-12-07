@@ -25,7 +25,7 @@ Before beginning the shoot:
 
 ## Assembling with FFmpeg
 
-Once the photos are transferred to your computer, use `ffmpeg` to encode the sequence.
+Once the photos are transferred to your computer and post-processed, use `ffmpeg` to encode the sequence.
 
 ### Daytime timelapse (with frame skipping)
 
@@ -90,3 +90,13 @@ Then concatenate with stream copying:
 ```bash
 ffmpeg -f concat -safe 0 -i concat.txt -c copy combined_timelapse.mp4
 ```
+
+---
+
+## Demo
+
+### Daytime - Monsterra
+<iframe width="560" height="315" src="https://www.youtube.com/embed/rb2iUgCUimU?si=HC1Gd8CUQwP-jsJF" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+
+### Nighttime - Southern Sky
+<iframe width="560" height="315" src="https://www.youtube.com/embed/Rs0pl7wv1-U?si=mM9P_PAVJlNEB9e5" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
