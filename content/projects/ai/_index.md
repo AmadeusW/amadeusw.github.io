@@ -2,6 +2,7 @@
 title: "AI's secret"
 summary: "Getting two LLMs to spill the beans"
 date: 2024-09-13T21:20:08-07:00
+weight: 999
 ---
 
 Just at the beginning of AI craze, as summer gave way to fall and earlier nights, I set two LLMs (running locally on my pc) to disover each other's secret. 

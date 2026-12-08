@@ -1,6 +1,7 @@
 ---
 title: 'Light brush'
 date: 2026-01-01
+summary: "Long exposure photography meets gyroscope"
 weight: 1
 ---
 
