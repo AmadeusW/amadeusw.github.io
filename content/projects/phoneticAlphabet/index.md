@@ -351,3 +351,5 @@ To use: **Up and Down arrows** cycle through related phonetic symbols. **Left an
 
 		</script>
 {{< /rawhtml >}}
+
+[Open the standalone version](standalone.html)
