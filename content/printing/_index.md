@@ -2,7 +2,7 @@
 title: '3D printing'
 summary: Cheatsheet
 date: 2022-12-17
-weight: 2
+weight: 5
 ---
 
 # 3D Printing
