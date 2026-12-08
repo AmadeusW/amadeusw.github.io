@@ -29,19 +29,23 @@ Once the photos are transferred to your computer and post-processed, use `ffmpeg
 
 ### Daytime timelapse (with frame skipping)
 
-For a 60 fps daytime video where you want to drop every other frame (effectively doubling the playback speed):
+For a 60 fps daytime video where I needed to drop every other frame to double the playback speed, I used the `vf` filter
 
 ```bash
 ffmpeg -r 60 -pattern_type glob -i "*.JPG" -s:v 1920x1080 -c:v libx264 -pix_fmt yuv420p10le -vf "select=not(mod(n\,2))" s1080r60skip2.mp4
 ```
 
+{{< youtube rb2iUgCUimU >}}
+
 ### Stargazing / Night timelapse
 
-For night skies or astrophotography where you want lower framerates and maximum fidelity:
+For night skies or astrophotography where I needed lower framerates and maximum fidelity:
 
 ```bash
 ffmpeg -r 15 -pattern_type glob -i "*.jpg" -s:v 3996x2664 -c:v libx264 -pix_fmt yuv420p10le -crf 18 stargazing.mp4
 ```
+
+{{< youtube Rs0pl7wv1-U >}}
 
 ---
 
@@ -91,12 +95,3 @@ Then concatenate with stream copying:
 ffmpeg -f concat -safe 0 -i concat.txt -c copy combined_timelapse.mp4
 ```
 
----
-
-## Demo
-
-### Daytime - Monsterra
-{{< youtube rb2iUgCUimU >}}
-
-### Nighttime - Southern Sky
-{{< youtube Rs0pl7wv1-U >}}
