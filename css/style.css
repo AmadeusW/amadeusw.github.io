@@ -125,6 +125,13 @@ img {
     text-align: center
 }
 
+body:not(.home) > article img {
+    max-width: calc(100% - 1rem);
+    margin: 1.5rem auto;
+    border: 8px solid #fff;
+    box-shadow: 0 6px 24px rgba(60, 60, 0, 0.30);
+}
+
 li {
     line-height: 1.5;
 }
