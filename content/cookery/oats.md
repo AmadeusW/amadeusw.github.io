@@ -15,9 +15,9 @@ When done, stir and let sit for a few minutes.
 - 0.5 cups steel cut oats
 - 0.25 cups 10 grain cereal
 - 2 cups water
-- 0.3 cups oat milk
+- 0.333 cups oat milk
 - 6 grinds salt
-- 0.3 cups raisins
+- 0.333 cups raisins
 - honey to taste
 - apples and cinnamon, or vanilla to taste
 {{< /recipe >}}
