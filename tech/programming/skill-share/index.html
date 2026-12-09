@@ -1,0 +1,9 @@
+<!doctype html><html lang=en><head><title>Skill Share · Amadeo's</title>
+<link rel=stylesheet href=//amadeusw.com//css/style.css><script src=/js/copy-code.js defer></script><meta name=viewport content="width=device-width,initial-scale=1"><meta name=description content="How to share skills across harnesses"></head><body><header id=title><a href=//amadeusw.com/><h2>Amadeo's website</h2></a></header><article class=tech><header id=postheader class=accent_tech><ul id=breadcrumbs><li><a href=/tech/>Tech tips</a> ▹</li><li><strong><a href=/tech/programming/skill-share/>Skill Share</a></strong></li></ul></header><main><p>Curate a set of skills, whether your own or found on the internet.
+Keep them in one place where they can be updated.
+Your agent harnesses then reference that single source of truth in their work.
+To do this, use symlinks. Any updates made in the cloned repo will be picked up by the harnesses.</p><pre tabindex=0><code>mkdir -p ~/.claude/skills ~/.hermes/skills
+ln -s /home/ama/src-cloned/asd-ste100-skill ~/.claude/skills/asd-ste100-skill
+ln -s /home/ama/src-cloned/asd-ste100-skill ~/.hermes/skills/asd-ste100-skill
+</code></pre><p>Note: If you ever rerun the command or update a link, add the -f and -n flags (ln -sfn &mldr;) so it overwrites existing symlinks cleanly instead of nesting inside an existing target directory.</p></main></article><footer><span><a href=/about/>//AW</a></span>
+<span><a href=#>Scroll to top</a></span></footer></body></html>
