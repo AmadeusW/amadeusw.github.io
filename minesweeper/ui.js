@@ -1,0 +1,248 @@
+let gesture,lastTap,touchInput,pressedPointer
+let game=new Forest(),mode='Move',hover,muted=false,audio,notification
+const modes=['Move','Flag','Defuse','Scan']
+const hints=['Find the key and reach the gate','Mark a suspected mine • Tap again to remove','Clear one tile beside you','Scan a nearby 3 × 3 area and flag its mines']
+const modal=$('dialog')
+function beep(freq){
+  if(muted||!window.AudioContext)return
+  audio??=new AudioContext()
+  const osc=audio.createOscillator(),gain=audio.createGain()
+  osc.type='triangle'
+  osc.frequency.value=freq
+  gain.gain.value=.09
+  gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.16)
+  osc.connect(gain).connect(audio.destination)
+  osc.start()
+  osc.stop(audio.currentTime+.17)
+}
+function notify(msg){
+  clearTimeout(notification)
+  if(!msg)return
+  $('#hint').textContent=msg
+  notification=setTimeout(hint,2300)
+}
+function canvasIcon(name){
+  const c=document.createElement('canvas')
+  icon(c,name)
+  return c
+}
+function select(m){
+  mode=m
+  const buttons=modes.map((name,i)=>{
+    const b=document.createElement('button')
+    const shortcut=document.createElement('kbd')
+    shortcut.textContent=i+1
+    b.append(canvasIcon(['move','flag','kit','scan'][i]))
+    b.title=name+' ('+(i+1)+')'
+    b.setAttribute('aria-label',name)
+    if(i<2){
+      const text=document.createElement('span')
+      text.textContent=name
+      b.append(text,shortcut)
+    }else b.append('×'+(i===2?game.kits:game.scans))
+    b.onclick=()=>{select(name);beep(430)}
+    b.classList.toggle('selected',m===name)
+    b.setAttribute('aria-pressed',m===name)
+    return b
+  })
+  $('#tools').replaceChildren(...buttons.slice(0,2))
+  $('#inventory').replaceChildren(...buttons.slice(2))
+  hint()
+}
+function hint(){
+  $('#hint').textContent=game.hasKey&&mode==='Move'?'Key collected • Reach the gate':hints[modes.indexOf(mode)]
+}
+function timer(){
+  const s=Math.max(0,Math.ceil(game.seconds))
+  counter($('#time'),s,'Seconds remaining')
+}
+function updateFace(){
+  const mood=game.end==='Escaped'?'won':game.end?'lost':pressedPointer!=null?'pressed':''
+  icon($('#reset canvas'),'smile',mood)
+}
+function update(){
+  timer()
+  let remaining=0
+  for(const c of game.cells.values())remaining+=Number(c.mine)-Number(!!c.flag)
+  counter($('#mines'),remaining,'Mines minus flags')
+  $('#keys strong').textContent=game.hasKey?'1/1':'0/1'
+  updateFace()
+  draw(game,hover,gesture?.chord)
+  if(game.end&&!modal.open)show('result')
+}
+function center(){
+  const box=$('main')
+  box.scrollLeft=map.offsetLeft+map.clientWidth*(game.player.x+.5)/25-box.clientWidth/2
+  box.scrollTop=map.offsetTop+map.clientHeight*(game.player.y+.5)/12-box.clientHeight/2
+}
+function resize(){
+  const narrow=innerWidth<=610
+  const available=innerHeight-(innerHeight<=490?141:narrow?254:innerHeight<=650?177:215)
+  const tile=Math.max(narrow?31:24,Math.min(48,Math.floor((innerWidth-64)/25),Math.floor(available/12)))
+  sizeMap(tile)
+  const box=$('main')
+  box.style.height=Math.min(tile*12,Math.max(100,available))+8+'px'
+  $('#window').style.width=Math.min(innerWidth,tile*25+(innerWidth<=800||innerHeight<=650?32:38))+'px'
+  center()
+  draw(game,hover)
+}
+function start(level,seed){
+  game=new Forest(level,seed,game.spawnLimit)
+  pressedPointer=gesture=lastTap=hover=null
+  $('#level').textContent='Lv. '+String(level).padStart(2,'0')
+  select('Move')
+  notify()
+  update()
+  center()
+}
+function show(type){
+  const win=game.end==='Escaped'
+  $('h2').textContent=type==='help'?'How to play':type==='pause'?'Paused':win?'Forest escaped!':game.end
+  $('section').innerHTML=type==='help'?`
+  <p><b>Find the key, then enter the stone gate.</b> The clock starts on your first move or tool use. A mine or a hunter ends your run.</p>
+  <p><b>Move</b> with arrows, WASD or a tap. You can walk diagonally, cross exposed ground and step one tile into the unknown. Blank ground clears nearby safe tiles.</p>
+  <p><b>Numbers</b> count mines in the eight surrounding tiles. Right-click a covered tile to cycle through flag, defuse, scan and clear. Left-click a defuse or scan icon to use it. Red exploded mines still count toward clues and act as flags. They are safe to cross.</p>
+  <p><b>Press both mouse buttons</b> on a reachable open number with matching flags to move there and clear unflagged neighbors. A wrong flag can end the run. Double-tap or press Space over a tile for the same action.</p>
+  <p><b>Follow the clues.</b> Mine risk rises from 12% to 15%, 20% and 25%. The hidden key and gate lie on easy trails surrounded by intermediate tiles. The blue outline marks your position.</p>
+  <p><b>Defuse</b> clears an adjacent tile. <b>Scan</b> surveys a 3 × 3 area. You automatically walk to a reachable safe neighbor before marking or using tools. Green frames mark pickups. Gold marks the key and gate. Pulsing red warns of a hunter or an active portal.</p>
+  <p><b>Hunters</b> appear five seconds after you reveal a portal. Gold-marked hunters avoid mines at a distance. Within three tiles, every hunter charges directly at you. Change the number per portal in Pause.</p>
+  <p>Use 1–4 for tools, H for help and Esc to pause.</p>`:type==='pause'?'The forest and clock are frozen.':win?'You made it through level '+game.level+' with '+Math.ceil(game.seconds)+' seconds left.':'Try a different route through the forest.'
+  if(type==='pause'){
+    const label=document.createElement('label')
+    const input=document.createElement('input')
+    input.type='number'
+    input.min=0
+    input.value=game.spawnLimit
+    input.style.width='5em'
+    input.oninput=()=>{
+      if(Number.isSafeInteger(input.valueAsNumber)&&input.valueAsNumber>=0)
+        game.spawnLimit=input.valueAsNumber
+    }
+    input.onchange=()=>{input.value=game.spawnLimit}
+    label.append('Hunters per portal ',input)
+    const info=document.createElement('p')
+    info.textContent='Total per level, including hunters already spawned. Set to 0 to stop new spawns.'
+    $('section').append(document.createElement('hr'),label,info)
+  }
+  const actions=$('#actions')
+  actions.replaceChildren()
+  function add(title,fn){
+    const b=document.createElement('button')
+    b.textContent=title
+    b.onclick=()=>{modal.close();beep(520);fn?.()}
+    actions.append(b)
+  }
+  if(type==='help')add('Got it')
+  else{
+    if(!game.end)add('Resume')
+    if(win)add('Next level',()=>start(game.level+1,Math.random()*2**32>>>0))
+    add('Restart',()=>start(game.level,game.seed))
+    if(!win)add('New forest',()=>start(game.level,Math.random()*2**32>>>0))
+  }
+  modal.showModal()
+}
+function act(cell,tool=mode){
+  if(modal.open||!cell)return
+  const old=game.player
+  const hidden=!game.spawn.open
+  const msg=game.act(cell,tool)
+  beep(game.end&&game.end!=='Escaped'?95:game.hasKey?600:340)
+  if(old!==game.player&&tool!=='Cycle')center()
+  select(tool==='Scan'||tool==='Defuse'?'Move':mode)
+  notify(hidden&&game.spawnActive?'Portal revealed • Hunter in 5 seconds':msg)
+  update()
+}
+function target(e){
+  const r=map.getBoundingClientRect()
+  return game.at(Math.floor((e.clientX-r.left)*25/r.width),Math.floor((e.clientY-r.top)*12/r.height))
+}
+// A single button is not committed until release. Either button may lead
+// a chord, and the second release must not turn into a separate action.
+map.oncontextmenu=e=>e.preventDefault()
+// Pointer up fires when the last button is released, including a chord.
+map.onpointerdown=e=>{
+  touchInput=e.pointerType==='touch'
+  pressedPointer=e.pointerId
+  updateFace()
+}
+function releaseFace(){
+  pressedPointer=null
+  updateFace()
+}
+window.onpointerup=e=>{
+  if(e.pointerId===pressedPointer)releaseFace()
+}
+map.onmousedown=e=>{
+  if(e.button!==0&&e.button!==2)return
+  e.preventDefault()
+  const cell=target(e)
+  if(!cell)return
+  gesture={cell,chord:(e.buttons&3)===3,button:e.button}
+  hover=cell
+  draw(game,hover,gesture.chord)
+}
+window.onmouseup=e=>{
+  if(!gesture||e.button!==0&&e.button!==2)return
+  const {cell,chord,button}=gesture
+  gesture=null
+  if(target(e)!==cell){draw(game,hover);return}
+  const doubleTap=touchInput&&mode==='Move'&&lastTap?.cell===cell&&performance.now()-lastTap.time<450
+  lastTap=touchInput&&mode==='Move'&&!doubleTap?{cell,time:performance.now()}:null
+  act(cell,chord||doubleTap?'Chord':button===2?'Cycle':cell.tool||mode)
+}
+function cancelPress(){
+  gesture=null
+  releaseFace()
+  draw(game)
+}
+window.onpointercancel=e=>{
+  if(e.pointerId===pressedPointer)cancelPress()
+}
+window.onblur=cancelPress
+map.onpointermove=e=>{
+  const n=target(e)
+  if(n!==hover&&e.pointerType==='mouse'){hover=n;draw(game,hover,gesture?.chord)}
+}
+map.onpointerleave=()=>{hover=null;draw(game)}
+$('#reset').onclick=()=>start(game.level,game.seed)
+$('#help').onclick=()=>show('help')
+$('#pause').onclick=()=>show('pause')
+$('#sound').onclick=()=>{
+  muted=!muted
+  icon($('#sound canvas'),muted?'mute':'sound')
+  $('#sound').setAttribute('aria-label',muted?'Enable sound':'Mute sound')
+  beep(550)
+}
+modal.onclose=()=>draw(game,hover)
+modal.oncancel=e=>{if(game.end)e.preventDefault()}
+window.onkeydown=e=>{
+  if(modal.open)return
+  const k=e.key.toLowerCase()
+  if(k==='escape'||k==='p'){e.preventDefault();show('pause')}
+  if(k===' '&&hover){e.preventDefault();act(hover,'Chord')}
+  if(k==='h')show('help')
+  if(modes[k-1])select(modes[k-1])
+  const dir={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]}[k]
+  if(dir){
+    e.preventDefault()
+    act(game.at(game.player.x+dir[0],game.player.y+dir[1]))
+  }
+}
+document.onvisibilitychange=()=>{if(document.hidden&&game.started&&!modal.open)show('pause')}
+window.onresize=resize
+document.querySelectorAll('[data-icon]').forEach(c=>icon(c,c.dataset.icon))
+start(1)
+resize()
+let last=performance.now()
+setInterval(()=>{
+  const now=performance.now(),dt=(now-last)/1000
+  last=now
+  if(modal.open||!game.started)return
+  const msg=game.tick(dt)
+  if(msg){notify(msg);beep(135)}
+  if(msg||game.end)update()
+  else{
+    timer()
+    if(game.spawnActive||game.enemies.length)draw(game,hover,gesture?.chord)
+  }
+},80)
