@@ -33,7 +33,7 @@ test('mine and pickup rates match each difficulty band',()=>{
       band.total++
       if(c.mine)band.mines++
       if(c.item){
-        assert.ok(['kit','scan'].includes(c.item))
+        assert.ok(['kit','scan','hourglass'].includes(c.item))
         band.items++
       }
     }
@@ -214,7 +214,7 @@ test('spawn clock only runs after the portal opens',()=>{
   f.reveal(f.spawn)
   f.tick(4)
   assert.equal(f.enemies.length,0)
-  f.tick(1)
+  assert.equal(f.tick(1),'Enemy sighted. Stay away.')
   assert.equal(f.enemies[0].cell,f.spawn)
 })
 
@@ -302,4 +302,42 @@ test('portal limit counts all spawns even after a hunter dies',()=>{
     }
     assert.equal(total,limit??1)
   }
+})
+
+test('hourglasses add twenty seconds only once',()=>{
+  const f=new Forest()
+  const start=f.player,cell=start.near[0]
+  cell.item='hourglass'
+  f.seconds=12.5
+  f.act(cell,'Move')
+  assert.equal(f.seconds,32.5)
+  assert.equal(cell.item,null)
+  f.act(start,'Move')
+  f.act(cell,'Move')
+  assert.equal(f.seconds,32.5)
+})
+
+test('tool pickup lasts until the next walk, including when collected en route',()=>{
+  for(const item of ['kit','scan']){
+    const f=new Forest()
+    const start=f.player,cell=f.at(3,8),end=f.at(4,8)
+    for(const n of start.near)n.open=n===cell
+    cell.item=item
+    end.mine=false
+    end.item=null
+    f.act(end,'Move')
+    assert.equal(f.lastPickup,item)
+    f.tick(3)
+    f.act(end,'Move')
+    assert.equal(f.lastPickup,item)
+    f.act(start,'Move')
+    assert.equal(f.lastPickup,null)
+  }
+})
+
+test('cycling a marker reports each change for the status bar',()=>{
+  const f=new Forest()
+  const target=[...f.cells.values()].find(c=>!c.open&&c.near.some(n=>n.open))
+  for(const message of ['Flag set','Defuse set','Scan set','Marker cleared'])
+    assert.equal(f.act(target,'Cycle'),message)
 })

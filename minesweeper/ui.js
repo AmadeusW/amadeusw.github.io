@@ -1,7 +1,30 @@
 let gesture,lastTap,touchInput,pressedPointer
-let game=new Forest(),mode='Move',hover,muted=false,audio,notification
+let game=new Forest(),mode='Move',hover,muted=false,audio
 const modes=['Move','Flag','Defuse','Scan']
-const hints=['Find the key and reach the gate','Mark a suspected mine • Tap again to remove','Clear one tile beside you','Scan a nearby 3 × 3 area and flag its mines']
+const flagHint='Right click a covered tile to set a flag.'
+const modeHints={
+  Move:flagHint,
+  Flag:'Click a covered tile to set or remove a flag.',
+  Defuse:'Click a covered tile to clear it.',
+  Scan:'Click a tile to scan a 3 × 3 area.'
+}
+const eventHints={
+  'Flag set':'Left + right click a number with matching flags to clear neighbors.',
+  'Defuse set':'Left click the defuse icon to activate.',
+  'Scan set':'Left click the radar icon to activate.',
+  'Remove the flag first':'Select Flag and click the flagged tile to remove it.',
+  'Clear a connected path first':'Reveal tiles beside the open path.',
+  'Clear a path to a tile beside the target first':'Reveal a tile next to the target.',
+  'Choose a revealed tile':'Click both buttons on an open number.',
+  'Match the number with flags first':'Match the number of flags to the number on the tile.',
+  'Choose a covered tile':'Choose a covered tile.',
+  'Already surveyed':'Choose an area with unscanned tiles.',
+  'No kits left':'Collect a red kit to replenish defuses.',
+  'No scans left':'Collect a radar to replenish scans.',
+  'Gate locked':'Find the golden key to unlock the gate.',
+  'Key found!':'Head for the stone gate.',
+  'Hunter hit a mine!':'Hunter hit a mine!'
+}
 const modal=$('dialog')
 function beep(freq){
   if(muted||!window.AudioContext)return
@@ -15,18 +38,42 @@ function beep(freq){
   osc.start()
   osc.stop(audio.currentTime+.17)
 }
-function notify(msg){
-  clearTimeout(notification)
-  if(!msg)return
-  $('#hint').textContent=msg
-  notification=setTimeout(hint,2300)
+const pickupTips={
+  kit:'Right click twice to set diffuse. Left click to activate',
+  scan:'Right click thrice to set radar. Left click to activate.'
+}
+const pickupStatus={
+  kit:'Defuse kit picked up. +2 defuses.',
+  scan:'Radar picked up. +1 scan.',
+  hourglass:'Hourglass picked up. +20 seconds.'
+}
+const spawnWarning='Enemy spawn location found. Stay vigilant.'
+const enemyWarning='Enemy sighted. Stay away.'
+function showStatus(message){
+  const win=game.end==='Escaped'
+  const objective=game.hasKey?'Key collected. Reach the gate.':'Find the key and reach the gate.'
+  let left=pickupStatus[game.lastPickup]||objective
+  const warning=game.enemies.length?enemyWarning:game.spawnActive?spawnWarning:null
+  let tip=eventHints[message]||pickupTips[game.lastPickup]||warning||modeHints[mode]
+  if(message===spawnWarning||message===enemyWarning)tip=message
+  if(game.end){
+    left=win?'Forest escaped!':game.end
+    tip=win?'Click the smiley face to continue.':'Click the smiley for a new forest.'
+  }
+  const status=$('#hint')
+  if(status.textContent!==left){
+    status.textContent=left
+    for(const animation of status.getAnimations())animation.cancel()
+    status.animate([{color:'blue'},{color:'black'}],1000)
+  }
+  if($('#tip').textContent!==tip)$('#tip').textContent=tip
 }
 function canvasIcon(name){
   const c=document.createElement('canvas')
   icon(c,name)
   return c
 }
-function select(m){
+function select(m,msg){
   mode=m
   const buttons=modes.map((name,i)=>{
     const b=document.createElement('button')
@@ -47,10 +94,7 @@ function select(m){
   })
   $('#tools').replaceChildren(...buttons.slice(0,2))
   $('#inventory').replaceChildren(...buttons.slice(2))
-  hint()
-}
-function hint(){
-  $('#hint').textContent=game.hasKey&&mode==='Move'?'Key collected • Reach the gate':hints[modes.indexOf(mode)]
+  showStatus(msg)
 }
 function timer(){
   const s=Math.max(0,Math.ceil(game.seconds))
@@ -58,7 +102,13 @@ function timer(){
 }
 function updateFace(){
   const mood=game.end==='Escaped'?'won':game.end?'lost':pressedPointer!=null?'pressed':''
+  const reset=$('#reset')
+  reset.title=mood==='won'?'Continue to next level':'New forest'
+  reset.setAttribute('aria-label',reset.title)
   icon($('#reset canvas'),'smile',mood)
+}
+function needsResultDialog(){
+  return game.end==='Caught by a hunter'
 }
 function update(){
   timer()
@@ -68,7 +118,7 @@ function update(){
   $('#keys strong').textContent=game.hasKey?'1/1':'0/1'
   updateFace()
   draw(game,hover,gesture?.chord)
-  if(game.end&&!modal.open)show('result')
+  if(needsResultDialog()&&!modal.open)show('result')
 }
 function center(){
   const box=$('main')
@@ -77,7 +127,7 @@ function center(){
 }
 function resize(){
   const narrow=innerWidth<=610
-  const available=innerHeight-(innerHeight<=490?141:narrow?254:innerHeight<=650?177:215)
+  const available=innerHeight-(narrow?254:innerHeight<=650?190:215)
   const tile=Math.max(narrow?31:24,Math.min(48,Math.floor((innerWidth-64)/25),Math.floor(available/12)))
   sizeMap(tile)
   const box=$('main')
@@ -91,22 +141,21 @@ function start(level,seed){
   pressedPointer=gesture=lastTap=hover=null
   $('#level').textContent='Lv. '+String(level).padStart(2,'0')
   select('Move')
-  notify()
   update()
   center()
 }
 function show(type){
   const win=game.end==='Escaped'
-  $('h2').textContent=type==='help'?'How to play':type==='pause'?'Paused':win?'Forest escaped!':game.end
+  $('h2').textContent=type==='help'?'How to play':type==='pause'?'Paused':game.end
   $('section').innerHTML=type==='help'?`
   <p><b>Find the key, then enter the stone gate.</b> The clock starts on your first move or tool use. A mine or a hunter ends your run.</p>
   <p><b>Move</b> with arrows, WASD or a tap. You can walk diagonally, cross exposed ground and step one tile into the unknown. Blank ground clears nearby safe tiles.</p>
   <p><b>Numbers</b> count mines in the eight surrounding tiles. Right-click a covered tile to cycle through flag, defuse, scan and clear. Left-click a defuse or scan icon to use it. Red exploded mines still count toward clues and act as flags. They are safe to cross.</p>
   <p><b>Press both mouse buttons</b> on a reachable open number with matching flags to move there and clear unflagged neighbors. A wrong flag can end the run. Double-tap or press Space over a tile for the same action.</p>
   <p><b>Follow the clues.</b> Mine risk rises from 12% to 15%, 20% and 25%. The hidden key and gate lie on easy trails surrounded by intermediate tiles. The blue outline marks your position.</p>
-  <p><b>Defuse</b> clears an adjacent tile. <b>Scan</b> surveys a 3 × 3 area. You automatically walk to a reachable safe neighbor before marking or using tools. Green frames mark pickups. Gold marks the key and gate. Pulsing red warns of a hunter or an active portal.</p>
+  <p><b>Defuse</b> clears an adjacent tile. <b>Scan</b> surveys a 3 × 3 area. You automatically walk to a reachable safe neighbor before marking or using tools. Green frames mark pickups. Hourglasses add 20 seconds. Gold marks the key and gate. Pulsing red warns of a hunter or an active portal.</p>
   <p><b>Hunters</b> appear five seconds after you reveal a portal. Gold-marked hunters avoid mines at a distance. Within three tiles, every hunter charges directly at you. Change the number per portal in Pause.</p>
-  <p>Use 1–4 for tools, H for help and Esc to pause.</p>`:type==='pause'?'The forest and clock are frozen.':win?'You made it through level '+game.level+' with '+Math.ceil(game.seconds)+' seconds left.':'Try a different route through the forest.'
+  <p>Use 1–4 for tools, H for help and Esc to pause.</p>`:type==='pause'?'The forest and clock are frozen.':'Try a different route through the forest.'
   if(type==='pause'){
     const label=document.createElement('label')
     const input=document.createElement('input')
@@ -135,21 +184,21 @@ function show(type){
   if(type==='help')add('Got it')
   else{
     if(!game.end)add('Resume')
-    if(win)add('Next level',()=>start(game.level+1,Math.random()*2**32>>>0))
+    if(win)add('Close')
     add('Restart',()=>start(game.level,game.seed))
-    if(!win)add('New forest',()=>start(game.level,Math.random()*2**32>>>0))
+    if(!win)add('New forest',()=>newForest(game.level))
   }
   modal.showModal()
 }
 function act(cell,tool=mode){
-  if(modal.open||!cell)return
+  if(modal.open||game.end||!cell)return
   const old=game.player
   const hidden=!game.spawn.open
-  const msg=game.act(cell,tool)
+  let msg=game.act(cell,tool)
+  if(hidden&&game.spawnActive)msg=spawnWarning
   beep(game.end&&game.end!=='Escaped'?95:game.hasKey?600:340)
   if(old!==game.player&&tool!=='Cycle')center()
-  select(tool==='Scan'||tool==='Defuse'?'Move':mode)
-  notify(hidden&&game.spawnActive?'Portal revealed • Hunter in 5 seconds':msg)
+  select(tool==='Scan'||tool==='Defuse'?'Move':mode,msg)
   update()
 }
 function target(e){
@@ -204,7 +253,12 @@ map.onpointermove=e=>{
   if(n!==hover&&e.pointerType==='mouse'){hover=n;draw(game,hover,gesture?.chord)}
 }
 map.onpointerleave=()=>{hover=null;draw(game)}
-$('#reset').onclick=()=>start(game.level,game.seed)
+function newForest(level){
+  let seed=Math.random()*2**32>>>0
+  if(seed===game.seed)seed=(seed+1)>>>0
+  start(level,seed)
+}
+$('#reset').onclick=()=>newForest(game.end==='Escaped'?game.level+1:game.level)
 $('#help').onclick=()=>show('help')
 $('#pause').onclick=()=>show('pause')
 $('#sound').onclick=()=>{
@@ -214,7 +268,7 @@ $('#sound').onclick=()=>{
   beep(550)
 }
 modal.onclose=()=>draw(game,hover)
-modal.oncancel=e=>{if(game.end)e.preventDefault()}
+modal.oncancel=e=>{if(needsResultDialog())e.preventDefault()}
 window.onkeydown=e=>{
   if(modal.open)return
   const k=e.key.toLowerCase()
@@ -228,7 +282,7 @@ window.onkeydown=e=>{
     act(game.at(game.player.x+dir[0],game.player.y+dir[1]))
   }
 }
-document.onvisibilitychange=()=>{if(document.hidden&&game.started&&!modal.open)show('pause')}
+document.onvisibilitychange=()=>{if(document.hidden&&game.started&&!game.end&&!modal.open)show('pause')}
 window.onresize=resize
 document.querySelectorAll('[data-icon]').forEach(c=>icon(c,c.dataset.icon))
 start(1)
@@ -237,9 +291,10 @@ let last=performance.now()
 setInterval(()=>{
   const now=performance.now(),dt=(now-last)/1000
   last=now
-  if(modal.open||!game.started)return
+  if(modal.open||!game.started||game.end)return
   const msg=game.tick(dt)
-  if(msg){notify(msg);beep(135)}
+  if(msg||game.end)showStatus(msg)
+  if(msg)beep(135)
   if(msg||game.end)update()
   else{
     timer()

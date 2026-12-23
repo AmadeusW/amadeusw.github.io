@@ -3,7 +3,7 @@ function randomStream(seed) {
 }
 const distance=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))
 const goodieRate=new Map([[.12,0],[.15,.05],[.20,.10],[.25,.20]])
-const goodies=['kit','scan']
+const goodies=['kit','scan','hourglass']
 const markerCycle=[null,'Flag','Defuse','Scan']
 const liveMine=c=>c.mine&&!c.blast
 class Forest {
@@ -170,13 +170,12 @@ class Forest {
         const next=markerCycle[(markerCycle.indexOf(current??null)+1)%markerCycle.length]
         c.flag=next==='Flag'
         c.tool=c.flag?null:next
-        if(c.tool)return 'Left-click to '+c.tool.toLowerCase()
-        return pickup
+        return pickup||(next?next+' set':'Marker cleared')
       }
       if(mode==='Flag'){
         c.flag=!c.flag
         c.tool=null
-        return pickup
+        return pickup||(c.flag?'Flag set':'Flag removed')
       }
     }
     if(mode==='Scan'){
@@ -206,11 +205,12 @@ class Forest {
   }
   walk(route){
     let message
+    if(route.length)this.lastPickup=null
     for(const step of route){
       this.started=true
       if(step===this.gate&&!this.hasKey){
         this.reveal(step)
-        return 'Gate locked • Find the golden key'
+        return 'Gate locked'
       }
       this.player=step
       if(liveMine(step)){
@@ -223,7 +223,9 @@ class Forest {
         message=this.lose('Caught by a hunter')
         break
       }
-      if(step.item==='key'){this.hasKey=true;message='Key found! Reach the gate'}
+      if(step.item==='key'){this.hasKey=true;message='Key found!'}
+      if(goodies.includes(step.item))this.lastPickup=step.item
+      if(step.item==='hourglass'){this.seconds+=20;message='+20 seconds'}
       if(step.item==='kit'){this.kits+=2;message='+2 defuse kits'}
       if(step.item==='scan'){this.scans++;message='+1 scan'}
       if(step.item==='gate')this.end='Escaped'
@@ -243,7 +245,7 @@ class Forest {
       this.spawned++
       const smart=this.spawned%2===0||this.level>3
       this.enemies.push({cell:this.spawn,smart,delay:2+dt})
-      message=smart?'A mine-wise hunter appeared':'A hunter appeared'
+      message='Enemy sighted. Stay away.'
     }
     this.enemies=this.enemies.filter(e=>{
       e.delay-=dt
