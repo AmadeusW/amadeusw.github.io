@@ -79,6 +79,12 @@ function sprite(g,name,x,y,size,mood){
       path('M4 8H20',null,'#ff7970',1)
       path('M12 10V17M8.5 13.5H15.5',null,'white',3)
       break
+    case 'hourglass':
+      path('M5 4H19Q19 9 14 12Q19 15 19 20H5Q5 15 10 12Q5 9 5 4Z','#e0fbff',ink)
+      path('M8 7H16L12 12ZM7 19L12 15L17 19Z','#f19a00')
+      path('M12 12V16',null,'#f19a00',1)
+      path('M4 2H20V4H4ZM4 20H20V22H4Z','#eeac53',ink)
+      break
     case 'scan':
       circle(12,12,10.5,'#07386a',ink)
       circle(12,12,8.7,null,'#45edff',1.6)

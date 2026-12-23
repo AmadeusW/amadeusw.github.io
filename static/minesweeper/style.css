@@ -27,9 +27,8 @@ main{box-shadow:var(--down);padding:4px;margin:12px 0;overflow:auto;scrollbar-wi
 #tools button,#inventory button{padding:8px 12px;font-weight:bold;min-height:45px}
 #tools canvas{width:27px}
 kbd{font:14px monospace;color:#444;margin-left:5px;border:1px solid #888;padding:1px 5px}
-#bar{margin-top:9px;gap:5px;font-size:15px}
-#bar span{padding:6px 10px;box-shadow:inset 1px 1px #808080,inset -1px -1px white;flex:1}
-#bar #tip{flex:none}
+#bar{color:black;align-items:stretch;margin-top:9px;gap:5px;font-size:15px}
+#bar span{min-width:0;display:flex;align-items:center;padding:6px 10px;box-shadow:inset 1px 1px #808080,inset -1px -1px white;flex:1}
 dialog{max-width:min(94vw,510px);padding:5px;line-height:1.4}
 dialog::backdrop{background:#0003}h2{margin:0;background:#000080;color:white;padding:5px;font-size:18px}
 section{padding:14px 20px 0;user-select:text}section p{margin:0 0 12px}#actions{padding:15px;gap:10px;flex-wrap:wrap;justify-content:center}
@@ -40,7 +39,7 @@ kbd{display:none}.group{gap:8px}
 #inventory canvas,#keys canvas,#tools canvas{width:23px}
 }
 @media(max-width:800px),(max-height:650px){
-#bar #tip{display:none}#frame{padding:7px}#stats{padding:9px}main{margin:8px 0}#bar{font-size:13px}
+#frame{padding:7px}#stats{padding:9px}main{margin:8px 0}#bar{font-size:13px}
 #inventory button,#tools button{min-height:36px}
 #time,#mines{width:56px}#keys{font-size:15px;gap:1px}
 #reset canvas{width:28px}
@@ -60,5 +59,5 @@ kbd{display:none}.group{gap:8px}
 #bar span{min-height:40px}h1{font-size:17px}
 }
 @media(max-height:490px){
-#bar{display:none}#stats{padding:6px}#reset canvas{width:22px}
+#bar{margin-top:4px}#bar span{padding:4px 6px}#stats{padding:6px}#reset canvas{width:22px}
 }
