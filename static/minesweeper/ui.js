@@ -1,6 +1,10 @@
 let gesture,touch,pressedPointer,pendingTap
 let touchInput=window.matchMedia('(pointer: coarse)').matches
-let game=new Forest(),mode='Move',hover,muted=false,audio
+try{
+  const saved=localStorage.getItem('boardControls')
+  if(saved==='touch'||saved==='mouse')touchInput=saved==='touch'
+}catch{} // Storage may be disabled.
+let game,hunterOverride,mode='Move',hover,muted=false,audio
 const modes=['Move','Flag','Defuse','Scan']
 const flagHint='Right click a covered tile to set a flag.'
 const modeHints={
@@ -44,17 +48,17 @@ const pickupTips={
   scan:'Right-click three times to set radar. Left-click to activate.'
 }
 const touchHints=new Map([
-  [flagHint,'Tap to mark. Double-tap or swipe down to uncover.'],
-  [modeHints.Flag,'Swipe down to set or remove a flag.'],
-  [modeHints.Defuse,'Swipe down on a covered tile to clear it.'],
-  [modeHints.Scan,'Swipe down to scan a 3 × 3 area.'],
-  [eventHints['Flag set'],'Swipe down on a matching number to clear neighbors.'],
-  [eventHints['Defuse set'],'Swipe down on the defuse icon to activate.'],
-  [eventHints['Scan set'],'Swipe down on the radar icon to activate.'],
-  [eventHints['Remove the flag first'],'Tap the flag to cycle through tools until clear.'],
-  [eventHints['Choose a revealed tile'],'Swipe down on an open number.'],
-  [pickupTips.kit,'Cycle to defuse. Swipe down to activate.'],
-  [pickupTips.scan,'Cycle to radar. Swipe down to activate.']
+  [flagHint,'Tap to toggle a flag. Double-tap or swipe down to uncover.'],
+  [modeHints.Flag,'Tap to toggle a flag.'],
+  [modeHints.Defuse,'Double-tap a covered tile to clear it.'],
+  [modeHints.Scan,'Double-tap to scan a 3 × 3 area.'],
+  [eventHints['Flag set'],'Double-tap a matching number to clear neighbors.'],
+  [eventHints['Defuse set'],'Double-tap the defuse icon to activate.'],
+  [eventHints['Scan set'],'Double-tap the radar icon to activate.'],
+  [eventHints['Remove the flag first'],'Tap the flag once to remove it.'],
+  [eventHints['Choose a revealed tile'],'Double-tap an open number.'],
+  [pickupTips.kit,'Select Defuse. Double-tap to activate.'],
+  [pickupTips.scan,'Select Scan. Double-tap to activate.']
 ])
 const pickupStatus={
   kit:'Defuse kit picked up. +2 defuses.',
@@ -161,9 +165,9 @@ function resize(){
   center()
   draw(game,hover)
 }
-function start(level,seed){
+function start(level){
   clearTap()
-  game=new Forest(level,seed,game.spawnLimit)
+  game=new Forest(level,undefined,hunterOverride)
   pressedPointer=gesture=touch=hover=null
   $('#level').textContent='Lv. '+String(level).padStart(2,'0')
   select('Move')
@@ -176,14 +180,26 @@ function show(type){
   $('h2').textContent=type==='help'?'How to play':type==='pause'?'Paused':game.end
   $('section').innerHTML=type==='help'?`
   <p><b>Find the key, then enter the stone gate.</b> The clock starts on your first move or tool use. A mine or a hunter ends your run.</p>
-  <p><b>Move</b> with arrows, WASD or a left click. On touchscreens, double-tap or swipe down on a covered tile to uncover it or use a selected tool. Swipe sideways to scroll. You can walk diagonally, cross exposed ground and step one tile into the unknown. Blank ground clears nearby safe tiles.</p>
-  <p><b>Numbers</b> count mines in the eight surrounding tiles. Tap (pause between taps) or right-click a covered tile to cycle through flag, defuse, scan and clear. Left-click a defuse or scan icon to use it. Red exploded mines still count toward clues and act as flags. They are safe to cross.</p>
+  <p><b>Move</b> with arrows, WASD or a left click. With touch controls (change in Pause), double-tap or swipe down on a covered tile to uncover it or use a selected tool. Swipe sideways to scroll. You can walk diagonally, cross exposed ground and step one tile into the unknown. Blank ground clears nearby safe tiles.</p>
+  <p><b>Numbers</b> count mines in the eight surrounding tiles. Tap once to toggle a flag. With mouse controls, right-click a covered tile to cycle through flag, defuse, scan and clear. Left-click a defuse or scan icon to use it. Red exploded mines still count toward clues and act as flags. They are safe to cross.</p>
   <p><b>Press both mouse buttons</b> on a reachable open number with matching flags to move there and clear unflagged neighbors. A wrong flag can end the run. Double-tap or swipe down on a revealed tile or press Space over it for the same action.</p>
-  <p><b>Follow the clues.</b> Mine risk rises from 12% to 15%, 20% and 25%. The hidden key and gate lie on easy trails surrounded by intermediate tiles. The blue outline marks your position.</p>
+  <p><b>Follow the clues.</b> Mine risks by terrain are ${game.config.mineRates.map(n=>Math.round(n*100)+"%").join(", ")}. The hidden key and gate lie on easy trails surrounded by intermediate tiles. The blue outline marks your position.</p>
   <p><b>Defuse</b> clears an adjacent tile. <b>Scan</b> surveys a 3 × 3 area. You automatically walk to a reachable safe neighbor before marking or using tools. Green frames mark pickups. Hourglasses add 20 seconds. Gold marks the key and gate. Pulsing red warns of a hunter or an active portal.</p>
-  <p><b>Hunters</b> appear five seconds after you reveal a portal. Gold-marked hunters avoid mines at a distance. Within three tiles, every hunter charges directly at you. Change the number per portal in Pause.</p>
+  <p><b>Hunters</b> appear ${game.config.firstSpawn} seconds after you reveal a portal. Gold-marked hunters avoid mines at a distance. Within three tiles, every hunter charges directly at you. Change the number per portal in Pause.</p>
   <p>Use 1 for Move, 2 for Flag, 3 for Defuse and 4 for Scan, H for help and Esc to pause.</p>`:type==='pause'?'The forest and clock are frozen.':'Try a different route through the forest.'
   if(type==='pause'){
+    const controls=document.createElement('label')
+    const picker=document.createElement('select')
+    picker.append(new Option('Mouse','mouse'),new Option('Touch','touch'))
+    picker.value=touchInput?'touch':'mouse'
+    picker.onchange=()=>{
+      cancelPress()
+      touchInput=picker.value==='touch'
+      try{localStorage.setItem('boardControls',picker.value)}catch{}
+      showStatus()
+    }
+    controls.append('Controls ',picker)
+    $('section').append(document.createElement('hr'),controls)
     const label=document.createElement('label')
     const input=document.createElement('input')
     input.type='number'
@@ -192,12 +208,12 @@ function show(type){
     input.style.width='5em'
     input.oninput=()=>{
       if(Number.isSafeInteger(input.valueAsNumber)&&input.valueAsNumber>=0)
-        game.spawnLimit=input.valueAsNumber
+        hunterOverride=game.spawnLimit=input.valueAsNumber
     }
     input.onchange=()=>{input.value=game.spawnLimit}
     label.append('Hunters per portal ',input)
     const info=document.createElement('p')
-    info.textContent='Total per level, including hunters already spawned. Set to 0 to stop new spawns.'
+    info.textContent='Per portal, including previous spawns. Changes apply until reload. Set to 0 to stop new spawns.'
     $('section').append(document.createElement('hr'),label,info)
   }
   const actions=$('#actions')
@@ -212,17 +228,16 @@ function show(type){
   else{
     if(!game.end)add('Resume')
     if(win)add('Close')
-    add('Restart',()=>start(game.level,game.seed))
-    if(!win)add('New forest',()=>newForest(game.level))
+    add('New forest',()=>start(game.level))
   }
   modal.showModal()
 }
 function act(cell,tool=mode){
   if(modal.open||game.end||!cell)return
   const old=game.player
-  const hidden=!game.spawn.open
+  const active=game.portals.filter(p=>game.portalActive(p)).length
   let msg=game.act(cell,tool)
-  if(hidden&&game.spawnActive)msg=spawnWarning
+  if(game.portals.filter(p=>game.portalActive(p)).length>active)msg=spawnWarning
   beep(game.end&&game.end!=='Escaped'?95:game.hasKey?600:340)
   if(old!==game.player&&tool!=='Cycle')center()
   select(tool==='Scan'||tool==='Defuse'?'Move':mode,msg)
@@ -239,7 +254,6 @@ function target(e){
 map.oncontextmenu=e=>e.preventDefault()
 // Pointer up fires when the last button is released, including a chord.
 map.onpointerdown=e=>{
-  touchInput=e.pointerType==='touch'
   if(touchInput){
     // Suppress compatibility mouse events so a tap acts only once.
     e.preventDefault()
@@ -253,7 +267,7 @@ function releaseFace(){
   pressedPointer=null
   updateFace()
 }
-// Wait briefly before cycling so a double-tap never places a marker first.
+// Wait briefly before flagging so a double-tap never places a marker first.
 function clearTap(){
   clearTimeout(pendingTap?.timer)
   pendingTap=null
@@ -261,9 +275,9 @@ function clearTap(){
 function commitTap(){
   const cell=pendingTap?.cell
   clearTap()
-  if(cell)act(cell,'Cycle')
+  if(cell&&!cell.open)act(cell,'Flag')
 }
-function swipeAction(cell){
+function activateTile(cell){
   act(cell,cell.open?'Chord':cell.tool||mode)
 }
 window.onpointerup=e=>{
@@ -277,17 +291,18 @@ window.onpointerup=e=>{
   if(Math.hypot(dx,dy)<=8){
     if(pendingTap?.cell===cell){
       clearTap()
-      swipeAction(cell)
+      activateTile(cell)
     }else{
       commitTap()
       pendingTap={cell,timer:setTimeout(commitTap,300)}
     }
   }else if(dy>=16&&dy>dx){
     commitTap()
-    swipeAction(cell)
+    activateTile(cell)
   }
 }
 map.onmousedown=e=>{
+  if(touchInput)return // Ignore compatibility mouse events after taps.
   if(e.button!==0&&e.button!==2)return
   e.preventDefault()
   const cell=target(e)
@@ -297,6 +312,7 @@ map.onmousedown=e=>{
   draw(game,hover,gesture.chord)
 }
 window.onmouseup=e=>{
+  if(touchInput)return
   if(!gesture||e.button!==0&&e.button!==2)return
   const {cell,chord,button}=gesture
   gesture=null
@@ -319,12 +335,7 @@ map.onpointermove=e=>{
   if(n!==hover&&e.pointerType==='mouse'){hover=n;draw(game,hover,gesture?.chord)}
 }
 map.onpointerleave=()=>{hover=null;draw(game)}
-function newForest(level){
-  let seed=Math.random()*2**32>>>0
-  if(seed===game.seed)seed=(seed+1)>>>0
-  start(level,seed)
-}
-$('#reset').onclick=()=>newForest(game.end==='Escaped'?game.level+1:game.level)
+$('#reset').onclick=()=>start(game.end==='Escaped'?game.level+1:game.level)
 $('#help').onclick=()=>show('help')
 $('#pause').onclick=()=>show('pause')
 $('#sound').onclick=()=>{
