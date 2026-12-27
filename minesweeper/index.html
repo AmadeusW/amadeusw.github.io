@@ -2,25 +2,25 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mineforest</title>
-<link rel="stylesheet" href="style.css?v=7">
+<title>Minesweeper infinite</title>
+<link rel="stylesheet" href="style.css?v=13">
 <body>
 <div id="window">
-<header><canvas data-icon="pine"></canvas><h1>Mineforest</h1><span id="level"></span>
+<header><h1>Minesweeper infinite</h1><span id="level"></span>
 <button id="sound" aria-label="Mute sound"><canvas data-icon="sound"></canvas></button>
 <button id="help" aria-label="How to play">?</button>
 <button id="pause" aria-label="Pause"><canvas data-icon="pause"></canvas></button></header>
 <div id="frame">
 <div id="stats">
-<div class="group"><canvas id="mines" title="Mines minus flags"></canvas><div id="keys" title="Keys collected"><canvas data-icon="key"></canvas><strong></strong></div><div id="inventory"></div></div>
+<div class="group"><canvas id="mines" title="Mines minus flags"></canvas><div id="inventory"></div></div>
 <button id="reset" aria-label="New forest" title="New forest"><canvas data-icon="smile"></canvas></button>
-<div class="group"><div id="tools"></div><canvas id="time" title="Seconds remaining"></canvas></div>
+<div class="group"><div id="keys" title="Keys remaining"><canvas data-icon="key"></canvas><canvas class="digits"></canvas></div><canvas id="time" title="Seconds remaining"></canvas></div>
 </div>
-<main><canvas id="map" aria-label="Mineforest board. Move with arrows or WASD. Press H for help."></canvas></main>
+<main><canvas id="map" aria-label="Minesweeper infinite board. Move with arrows or WASD. Press H for help."></canvas></main>
 <div id="bar" role="status"><span id="hint"></span><span id="tip"></span></div>
 </div></div>
 <dialog><h2></h2><section></section><div id="actions"></div></dialog>
 <script src="game.js?v=4"></script>
-<script src="art.js?v=5"></script>
-<script src="ui.js?v=7"></script>
+<script src="art.js?v=7"></script>
+<script src="ui.js?v=14"></script>
 </body></html>
