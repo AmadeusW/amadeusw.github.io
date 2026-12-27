@@ -22,7 +22,7 @@ header button canvas{width:21px;filter:brightness(0)}
 #reset{position:absolute;left:50%;transform:translateX(-50%);padding:6px}
 #reset canvas{width:40px}
 main{box-shadow:var(--down);padding:4px;margin:12px 0;overflow:auto;scrollbar-width:thin;position:relative}
-#map{touch-action:manipulation;cursor:default}
+#map{margin:auto;touch-action:pan-x pinch-zoom;cursor:default}
 #tools,#inventory{gap:6px}
 #tools button,#inventory button{padding:8px 12px;font-weight:bold;min-height:45px}
 #tools canvas{width:27px}

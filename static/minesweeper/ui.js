@@ -1,4 +1,5 @@
-let gesture,lastTap,touchInput,pressedPointer
+let gesture,touch,pressedPointer
+let touchInput=window.matchMedia('(pointer: coarse)').matches
 let game=new Forest(),mode='Move',hover,muted=false,audio
 const modes=['Move','Flag','Defuse','Scan']
 const flagHint='Right click a covered tile to set a flag.'
@@ -42,6 +43,19 @@ const pickupTips={
   kit:'Right click twice to set diffuse. Left click to activate',
   scan:'Right click thrice to set radar. Left click to activate.'
 }
+const touchHints=new Map([
+  [flagHint,'Tap to mark. Swipe down to uncover.'],
+  [modeHints.Flag,'Swipe down to set or remove a flag.'],
+  [modeHints.Defuse,'Swipe down on a covered tile to clear it.'],
+  [modeHints.Scan,'Swipe down to scan a 3 × 3 area.'],
+  [eventHints['Flag set'],'Swipe down on a matching number to clear neighbors.'],
+  [eventHints['Defuse set'],'Swipe down on the defuse icon to activate.'],
+  [eventHints['Scan set'],'Swipe down on the radar icon to activate.'],
+  [eventHints['Remove the flag first'],'Tap the flag to cycle through tools until clear.'],
+  [eventHints['Choose a revealed tile'],'Swipe down on an open number.'],
+  [pickupTips.kit,'Tap twice for defuse. Swipe down to activate.'],
+  [pickupTips.scan,'Tap three times for radar. Swipe down to activate.']
+])
 const pickupStatus={
   kit:'Defuse kit picked up. +2 defuses.',
   scan:'Radar picked up. +1 scan.',
@@ -55,6 +69,7 @@ function showStatus(message){
   let left=pickupStatus[game.lastPickup]||objective
   const warning=game.enemies.length?enemyWarning:game.spawnActive?spawnWarning:null
   let tip=eventHints[message]||pickupTips[game.lastPickup]||warning||modeHints[mode]
+  if(touchInput)tip=touchHints.get(tip)||tip
   if(message===spawnWarning||message===enemyWarning)tip=message
   if(game.end){
     left=win?'Forest escaped!':game.end
@@ -122,23 +137,35 @@ function update(){
 }
 function center(){
   const box=$('main')
-  box.scrollLeft=map.offsetLeft+map.clientWidth*(game.player.x+.5)/25-box.clientWidth/2
-  box.scrollTop=map.offsetTop+map.clientHeight*(game.player.y+.5)/12-box.clientHeight/2
+  box.scrollLeft=map.offsetLeft+map.clientWidth*(boardView.column(game.player)+.5)/boardView.cols-box.clientWidth/2
+  box.scrollTop=map.offsetTop+map.clientHeight*(boardView.row(game.player)+.5)/boardView.rows-box.clientHeight/2
 }
 function resize(){
   const narrow=innerWidth<=610
-  const available=innerHeight-(narrow?254:innerHeight<=650?190:215)
-  const tile=Math.max(narrow?31:24,Math.min(48,Math.floor((innerWidth-64)/25),Math.floor(available/12)))
+  const mobile=narrow||window.matchMedia('(pointer: coarse)').matches
+  const portrait=mobile&&innerHeight>innerWidth
+  if(boardView.portrait!==portrait){
+    pressedPointer=gesture=touch=hover=null
+    updateFace()
+    boardView.portrait=portrait
+  }
+  const {cols,rows}=boardView
+  const padding=innerWidth<=800||innerHeight<=650?32:38
+  const compactHeight=mobile?170:190
+  const available=innerHeight-(narrow?230:innerHeight<=650?compactHeight:215)
+  const width=innerWidth-(mobile?padding:64)
+  const fit=Math.min(48,Math.floor(width/cols),Math.floor(available/rows))
+  const tile=Math.max(mobile?16:24,fit)
   sizeMap(tile)
   const box=$('main')
-  box.style.height=Math.min(tile*12,Math.max(100,available))+8+'px'
-  $('#window').style.width=Math.min(innerWidth,tile*25+(innerWidth<=800||innerHeight<=650?32:38))+'px'
+  box.style.height=(mobile?tile*rows:Math.min(tile*rows,Math.max(100,available)))+8+'px'
+  $('#window').style.width=(mobile?innerWidth:Math.min(innerWidth,tile*cols+padding))+'px'
   center()
   draw(game,hover)
 }
 function start(level,seed){
   game=new Forest(level,seed,game.spawnLimit)
-  pressedPointer=gesture=lastTap=hover=null
+  pressedPointer=gesture=touch=hover=null
   $('#level').textContent='Lv. '+String(level).padStart(2,'0')
   select('Move')
   update()
@@ -149,9 +176,9 @@ function show(type){
   $('h2').textContent=type==='help'?'How to play':type==='pause'?'Paused':game.end
   $('section').innerHTML=type==='help'?`
   <p><b>Find the key, then enter the stone gate.</b> The clock starts on your first move or tool use. A mine or a hunter ends your run.</p>
-  <p><b>Move</b> with arrows, WASD or a tap. You can walk diagonally, cross exposed ground and step one tile into the unknown. Blank ground clears nearby safe tiles.</p>
-  <p><b>Numbers</b> count mines in the eight surrounding tiles. Right-click a covered tile to cycle through flag, defuse, scan and clear. Left-click a defuse or scan icon to use it. Red exploded mines still count toward clues and act as flags. They are safe to cross.</p>
-  <p><b>Press both mouse buttons</b> on a reachable open number with matching flags to move there and clear unflagged neighbors. A wrong flag can end the run. Double-tap or press Space over a tile for the same action.</p>
+  <p><b>Move</b> with arrows, WASD or a left click. On touchscreens, swipe down starting on a covered tile to uncover it or use a selected tool. Swipe sideways to scroll. You can walk diagonally, cross exposed ground and step one tile into the unknown. Blank ground clears nearby safe tiles.</p>
+  <p><b>Numbers</b> count mines in the eight surrounding tiles. Tap or right-click a covered tile to cycle through flag, defuse, scan and clear. Left-click a defuse or scan icon to use it. Red exploded mines still count toward clues and act as flags. They are safe to cross.</p>
+  <p><b>Press both mouse buttons</b> on a reachable open number with matching flags to move there and clear unflagged neighbors. A wrong flag can end the run. Swipe down on a revealed tile or press Space over it for the same action.</p>
   <p><b>Follow the clues.</b> Mine risk rises from 12% to 15%, 20% and 25%. The hidden key and gate lie on easy trails surrounded by intermediate tiles. The blue outline marks your position.</p>
   <p><b>Defuse</b> clears an adjacent tile. <b>Scan</b> surveys a 3 × 3 area. You automatically walk to a reachable safe neighbor before marking or using tools. Green frames mark pickups. Hourglasses add 20 seconds. Gold marks the key and gate. Pulsing red warns of a hunter or an active portal.</p>
   <p><b>Hunters</b> appear five seconds after you reveal a portal. Gold-marked hunters avoid mines at a distance. Within three tiles, every hunter charges directly at you. Change the number per portal in Pause.</p>
@@ -203,7 +230,9 @@ function act(cell,tool=mode){
 }
 function target(e){
   const r=map.getBoundingClientRect()
-  return game.at(Math.floor((e.clientX-r.left)*25/r.width),Math.floor((e.clientY-r.top)*12/r.height))
+  const col=Math.floor((e.clientX-r.left)*boardView.cols/r.width)
+  const row=Math.floor((e.clientY-r.top)*boardView.rows/r.height)
+  return boardView.cell(game,col,row)
 }
 // A single button is not committed until release. Either button may lead
 // a chord, and the second release must not turn into a separate action.
@@ -211,6 +240,12 @@ map.oncontextmenu=e=>e.preventDefault()
 // Pointer up fires when the last button is released, including a chord.
 map.onpointerdown=e=>{
   touchInput=e.pointerType==='touch'
+  if(touchInput){
+    // Suppress compatibility mouse events so a tap acts only once.
+    e.preventDefault()
+    if(!e.isPrimary){cancelPress();return}
+    touch={cell:target(e),x:e.clientX,y:e.clientY}
+  }
   pressedPointer=e.pointerId
   updateFace()
 }
@@ -219,7 +254,15 @@ function releaseFace(){
   updateFace()
 }
 window.onpointerup=e=>{
-  if(e.pointerId===pressedPointer)releaseFace()
+  if(e.pointerId!==pressedPointer)return
+  releaseFace()
+  if(!touch)return
+  const {cell,x,y}=touch
+  touch=null
+  if(!cell)return
+  const dx=Math.abs(e.clientX-x),dy=e.clientY-y
+  if(Math.hypot(dx,dy)<=8)act(cell,'Cycle')
+  else if(dy>=16&&dy>dx)act(cell,cell.open?'Chord':cell.tool||mode)
 }
 map.onmousedown=e=>{
   if(e.button!==0&&e.button!==2)return
@@ -235,11 +278,10 @@ window.onmouseup=e=>{
   const {cell,chord,button}=gesture
   gesture=null
   if(target(e)!==cell){draw(game,hover);return}
-  const doubleTap=touchInput&&mode==='Move'&&lastTap?.cell===cell&&performance.now()-lastTap.time<450
-  lastTap=touchInput&&mode==='Move'&&!doubleTap?{cell,time:performance.now()}:null
-  act(cell,chord||doubleTap?'Chord':button===2?'Cycle':cell.tool||mode)
+  act(cell,chord?'Chord':button===2?'Cycle':cell.tool||mode)
 }
 function cancelPress(){
+  touch=null
   gesture=null
   releaseFace()
   draw(game)
@@ -279,7 +321,8 @@ window.onkeydown=e=>{
   const dir={w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]}[k]
   if(dir){
     e.preventDefault()
-    act(game.at(game.player.x+dir[0],game.player.y+dir[1]))
+    const [dx,dy]=boardView.portrait?[dir[1],-dir[0]]:dir
+    act(game.at(game.player.x+dx,game.player.y+dy))
   }
 }
 document.onvisibilitychange=()=>{if(document.hidden&&game.started&&!game.end&&!modal.open)show('pause')}

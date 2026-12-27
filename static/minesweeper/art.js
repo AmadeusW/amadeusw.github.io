@@ -4,12 +4,21 @@ const map=$('#map'),S=32
 // Render at least two physical pixels per CSS pixel so thin strokes stay
 // smooth even on a standard-density display.
 const resolution=()=>Math.max(2,Math.ceil(window.devicePixelRatio||1))
+// Rotate cell positions clockwise, leaving each tile's artwork upright.
+const boardView={
+  portrait:false,
+  get cols(){return this.portrait?12:25},
+  get rows(){return this.portrait?25:12},
+  column(c){return this.portrait?11-c.y:c.x},
+  row(c){return this.portrait?c.x:c.y},
+  cell(f,col,row){return this.portrait?f.at(row,11-col):f.at(col,row)}
+}
 function sizeMap(tile){
   const pixels=tile*resolution()
-  map.width=pixels*25
-  map.height=pixels*12
-  map.style.width=tile*25+'px'
-  map.style.height=tile*12+'px'
+  map.width=pixels*boardView.cols
+  map.height=pixels*boardView.rows
+  map.style.width=tile*boardView.cols+'px'
+  map.style.height=tile*boardView.rows+'px'
   ctx(map).setTransform(pixels/S,0,0,pixels/S,0,0)
 }
 function rect(g,color,x,y,w,h){
@@ -144,7 +153,7 @@ const clueColors=['','#0000ef','#007a00','#e40000','#000080','#800000','#008080'
 function frame(g,c,color,width=2.7){
   g.strokeStyle=color
   g.lineWidth=width
-  g.strokeRect(c.x*S+width/2,c.y*S+width/2,S-width,S-width)
+  g.strokeRect(boardView.column(c)*S+width/2,boardView.row(c)*S+width/2,S-width,S-width)
 }
 function tile(g,c,x,y,pressed){
   if(c.open||pressed){
@@ -184,7 +193,7 @@ function draw(f,hover,pressed){
   const g=ctx(map)
   for(const c of f.cells.values()){
     const preview=pressed&&hover?.open&&hover.near.includes(c)&&!c.open&&!c.flag
-    tile(g,c,c.x*S,c.y*S,preview)
+    tile(g,c,boardView.column(c)*S,boardView.row(c)*S,preview)
   }
   if(hover)frame(g,hover,'#555',1)
   const pulse=(1+Math.cos(performance.now()/180))/2
@@ -193,7 +202,7 @@ function draw(f,hover,pressed){
   for(const e of f.enemies){
     const overClue=e.cell.open&&f.count(e.cell)>0
     const size=overClue?16:23
-    const x=(overClue?9:16)+S*e.cell.x,y=(overClue?10:16)+S*e.cell.y
+    const x=(overClue?9:16)+S*boardView.column(e.cell),y=(overClue?10:16)+S*boardView.row(e.cell)
     sprite(g,'hunter',x,y,size)
     if(e.smart)rect(g,'#ffd440',x-5,y-size*.42,10,3)
     frame(g,e.cell,red,2.3+1.6*pulse)
