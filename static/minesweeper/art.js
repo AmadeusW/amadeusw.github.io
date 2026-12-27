@@ -83,10 +83,10 @@ function sprite(g,name,x,y,size,mood){
       path('M6 2Q10 0 14 3T22 3L20 13Q16 15 12 12T6 12Z','#f12528',ink,1.4)
       break
     case 'kit':
-      path('M8 7V4Q8 2 10 2H14Q16 2 16 4V7',null,ink,2)
-      path('M4 6H20Q23 6 23 9V18Q23 21 20 21H4Q1 21 1 18V9Q1 6 4 6Z','#e12928',ink,1.6)
-      path('M4 8H20',null,'#ff7970',1)
-      path('M12 10V17M8.5 13.5H15.5',null,'white',3)
+      path('M8 7V5Q8 2 11 2H13Q16 2 16 5V7',null,ink,2)
+      path('M5 6H19L23 18Q23 22 19 22H5Q1 22 1 18Z','#169747',ink,1.6)
+      path('M5 6H19L21 12L12 15L3 12Z','#55d879',ink,1.3)
+      path('M10 12H14V17H10Z','#ffe170',ink,1.2)
       break
     case 'hourglass':
       path('M5 4H19Q19 9 14 12Q19 15 19 20H5Q5 15 10 12Q5 9 5 4Z','#e0fbff',ink)
@@ -130,22 +130,22 @@ function icon(c,name,mood){
   c.width=c.height=size
   sprite(ctx(c),name,size/2,size/2,size,mood)
 }
-function counter(canvas,value,title){
+function counter(canvas,value,title,places=3,color='#ff160d'){
   if(canvas.dataset.value===String(value))return
   canvas.dataset.value=value
   canvas.setAttribute('aria-label',title+' '+value)
   const scale=2*resolution()
-  canvas.width=44*scale
+  canvas.width=(14*places+2)*scale
   canvas.height=25*scale
   const g=ctx(canvas)
   g.scale(scale,scale)
-  const digits=value<0?'-'+String(-value).padStart(2,'0'):String(value).padStart(3,'0')
+  const digits=value<0?'-'+String(-value).padStart(places-1,'0'):String(value).padStart(places,'0')
   const masks=[63,6,91,79,102,109,125,7,127,111]
   const segments=[[2,0,8,3],[9,2,3,8],[9,12,3,8],[2,19,8,3],[0,12,3,8],[0,2,3,8],[2,9,8,3]]
-  for(let i=0;i<3;i++){
+  for(let i=0;i<places;i++){
     const mask=masks[digits[i]]??64
     segments.forEach(([x,y,w,h],j)=>{
-      rect(g,mask&(1<<j)?'#ff160d':'#350000',2+i*14+x,1+y,w,h)
+      rect(g,mask&(1<<j)?color:color+'33',2+i*14+x,1+y,w,h)
     })
   }
 }
