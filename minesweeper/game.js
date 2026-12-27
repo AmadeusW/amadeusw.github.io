@@ -1,36 +1,101 @@
+// Edit these defaults for every forest. Times are seconds, probabilities are 0–1.
+// Each row overrides only the settings listed, starting at its "from" level.
+const levels=[
+  {
+    from:1, // First level using these settings. Keep rows in ascending order.
+
+    // Both arrays use this order: trail, trail edge, hard trail, deep forest.
+    mineRates:[.12,.15,.20,.25], // Chance of a mine per eligible tile in each terrain.
+    pickupRates:[0,.03,.09,.15], // Target pickup chance per tile. Mines and pickups cannot share a tile.
+    jitter:true, // Randomly shift selected trail coordinates by up to one tile.
+    mirrorChance:.5, // Chance to flip the map, rolled separately for horizontal and vertical flips.
+    alternateObjectiveChance:.5, // Chance to use the alternate location, rolled separately for the key and gate.
+    shortcutChance:1, // Chance to add one of two extra hard trails.
+
+    seconds:300, // Starting time at this row's first level. Setting it again restarts the countdown scaling.
+    secondsLostPerLevel:20, // Seconds removed for each level since the last row that set seconds.
+    minSeconds:90, // Lowest starting time after level adjustments.
+    kits:2, // Defuse kits available at the start.
+    scans:1, // Scans available at the start.
+
+    spawnPoints:0, // Number of portals on the map. Set to 0 to remove them.
+    huntersPerPoint:1, // Total hunters each portal can produce, including hunters that die.
+    firstSpawn:5, // Seconds from revealing a portal until its first hunter appears while play is active.
+    spawnInterval:48, // Base seconds between later hunters from the same portal.
+    intervalReduction:3, // Subtract this many seconds times the level number, including level 1.
+    minInterval:22, // Shortest allowed interval between hunters in seconds.
+
+    hunterStep:2.8, // Base seconds between moves after the first step. Lower values mean faster hunters.
+    stepReduction:.15, // Subtract this many seconds times the level number, including level 1.
+    minStep:1, // Shortest allowed delay between moves in seconds.
+    smartFromLevel:4 // From this level all hunters avoid mines when more than three tiles away from you. Earlier, every second hunter does.
+  },
+  {
+    from: 2,
+    kits:1,
+    scans:0,
+    spawnPoints:1
+  },
+  {
+    from: 3,
+    huntersPerPoint:2
+  },
+  {
+    from: 4,
+    spawnPoints:2
+  },
+  {
+    from: 9,
+    mineRates:[.14,.17,.22,.27], // Chance of a mine per eligible tile in each terrain.
+  }
+]
+function settingsFor(level){
+  const config={}
+  for(const row of levels){
+    if(level<row.from)continue
+    if(row.seconds!==undefined)config.timerStart=row.from
+    Object.assign(config,row)
+  }
+  return config
+}
+
 function randomStream(seed) {
   return () => ((seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
 }
 const distance=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))
-const goodieRate=new Map([[.12,0],[.15,.05],[.20,.10],[.25,.20]])
 const goodies=['kit','scan','hourglass']
 const markerCycle=[null,'Flag','Defuse','Scan']
 const liveMine=c=>c.mine&&!c.blast
 class Forest {
-  constructor(level=1,seed=6673,spawnLimit=1) {
+  constructor(level=1,seed=crypto.getRandomValues(new Uint32Array(1))[0],spawnLimit,config=settingsFor(level)) {
+    this.config=config
+    const {mineRates,pickupRates,spawnPoints}=config
+    for(const rates of [mineRates,pickupRates]){
+      if(rates.length!==4||!rates.every(n=>Number.isFinite(n)&&n>=0&&n<=1))
+        throw new RangeError('Expected four probabilities between 0 and 1')
+    }
+    if(!Number.isInteger(spawnPoints)||spawnPoints<0)throw new RangeError('Invalid spawnPoints')
     this.level=level
     this.seed=seed
-    this.kits=2
-    this.scans=1
-    this.seconds=Math.max(90,300-20*(level-1))
-    this.spawnLimit=spawnLimit
-    this.spawned=0
-    this.spawnIn=5
+    this.kits=config.kits
+    this.scans=config.scans
+    this.seconds=Math.max(config.minSeconds,config.seconds-config.secondsLostPerLevel*(level-config.timerStart))
+    this.spawnLimit=spawnLimit??config.huntersPerPoint
     this.enemies=[]
     this.cells=new Map()
     const rand=randomStream(seed)
-    const vary=n=>level===1?n:n+Math.floor(rand()*3)-1
+    const vary=n=>!config.jitter?n:n+Math.floor(rand()*3)-1
     // Winding trails join at clearings. Their edges grade into dense thickets.
     const start=[2,8],key=[vary(8),1],gate=[22,3],spawn=[vary(16),10]
     const junction=[vary(6),vary(5)],fork=[vary(13),vary(4)]
     const south=[vary(9),9],east=[20,vary(8)]
     const west=[6,2],ridge=[11,vary(2)]
-    const lowerKey=level>1&&rand()<.5,lowerGate=level>1&&rand()<.5
-    const flipX=level>1&&rand()<.5,flipY=level>1&&rand()<.5
+    const lowerKey=config.alternateObjectiveChance>0&&rand()<config.alternateObjectiveChance,lowerGate=config.alternateObjectiveChance>0&&rand()<config.alternateObjectiveChance
+    const flipX=config.mirrorChance>0&&rand()<config.mirrorChance,flipY=config.mirrorChance>0&&rand()<config.mirrorChance
     const transform=([x,y])=>[flipX?24-x:x,flipY?11-y:y]
     for(let y=0;y<12;y++)for(let x=0;x<25;x++){
       const id=y*25+x
-      this.cells.set(id,{id,x,y,risk:.25})
+      this.cells.set(id,{id,x,y,band:3})
     }
     // Trace a continuous easy route, with progressively denser shoulders.
     const trail=(points,hard=false)=>{
@@ -43,7 +108,7 @@ class Forest {
             const c=this.at(a,b)
             if(!c)continue
             const d=Math.abs(a-cx)+Math.abs(b-cy)
-            c.risk=Math.min(c.risk,hard||d===2 ? .20 : d===1 ? .15 : .12)
+            c.band=Math.min(c.band,hard||d===2 ? 2 : d===1 ? 1 : 0)
           }
         }
       }
@@ -54,7 +119,7 @@ class Forest {
     trail([fork,[17,3],[19,2],gate])
     trail([gate,[22,7],east,[18,9],spawn])
     trail([spawn,[14,8],fork],true)
-    if(level>1)trail(rand()<.5?[[2,6],[2,2],key]:[start,[4,10],south],true)
+    if(config.shortcutChance>0&&rand()<config.shortcutChance)trail(rand()<.5?[[2,6],[2,2],key]:[start,[4,10],south],true)
     const place=(point,item)=>{
       const c=this.at(...transform(point))
       c.item=item
@@ -63,7 +128,17 @@ class Forest {
     this.player=place(start)
     this.key=place(lowerKey?south:key,'key')
     this.gate=place(lowerGate?east:gate,'gate')
-    this.spawn=place(spawn,'spawn')
+    this.portals=[]
+    const addPortal=cell=>{
+      cell.item='spawn'
+      this.portals.push({cell,spawned:0,remaining:config.firstSpawn})
+    }
+    if(spawnPoints)addPortal(this.at(...transform(spawn)))
+    if(spawnPoints>1){
+      const free=[...this.cells.values()].filter(c=>!c.item&&distance(c,this.player)>1)
+      if(spawnPoints>free.length+1)throw new RangeError('Too many spawn points for the board')
+      while(this.portals.length<spawnPoints)addPortal(free.splice(Math.floor(rand()*free.length),1)[0])
+    }
     for(const c of this.cells.values()){
       c.near=[]
       for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
@@ -73,20 +148,28 @@ class Forest {
     }
     // The objectives sit on the easy centerline inside an intermediate ring.
     for(const objective of [this.key,this.gate]){
-      for(const n of objective.near)n.risk=.15
+      for(const n of objective.near)n.band=1
     }
+    for(const c of this.cells.values())c.risk=mineRates[c.band]
     // Reject layouts that require taking damage or spending a tool.
-    do {
+    for(let attempt=0;;attempt++){
       for(const c of this.cells.values())
         c.mine=!c.item&&distance(c,this.player)>1&&rand()<c.risk
-    } while(!this.path(this.player,this.key,c=>!c.mine&&c!==this.gate)||
-            !this.path(this.key,this.gate,c=>!c.mine))
+      if(this.path(this.player,this.key,c=>!c.mine&&c!==this.gate)&&
+         this.path(this.key,this.gate,c=>!c.mine))break
+      // Very dense configurations may never roll a safe path.
+      if(attempt===31){
+        for(const c of this.path(this.player,this.key,c=>c!==this.gate))c.mine=false
+        for(const c of this.path(this.key,this.gate,()=>true))c.mine=false
+        break
+      }
+    }
     // A single tile cannot contain both a mine and a pickup. Adjust for the
     // safe fraction so each band has the requested overall pickup probability.
     for(const c of this.cells.values()){
       if(c.mine||c.item||c===this.player)continue
       const safeChance=distance(c,this.player)<=1?1:1-c.risk
-      if(rand()<goodieRate.get(c.risk)/safeChance)
+      if(rand()<pickupRates[c.band]/safeChance)
         c.item=goodies[Math.floor(rand()*goodies.length)]
     }
     this.reveal(this.player)
@@ -148,8 +231,11 @@ class Forest {
     this.end=reason
     return reason
   }
+  portalActive(portal){
+    return portal.cell.open&&portal.spawned<this.spawnLimit&&!this.end
+  }
   get spawnActive(){
-    return this.spawn.open&&this.spawned<this.spawnLimit&&!this.end
+    return this.portals.some(p=>this.portalActive(p))
   }
   act(c,mode){
     if(!c||this.end)return
@@ -238,19 +324,21 @@ class Forest {
     this.seconds-=dt
     if(this.seconds<=0){this.end='Time ran out';return}
     let message
-    const canSpawn=this.spawnActive
-    if(canSpawn)this.spawnIn-=dt
-    if(canSpawn&&this.spawnIn<=0){
-      this.spawnIn=Math.max(22,48-3*this.level)
-      this.spawned++
-      const smart=this.spawned%2===0||this.level>3
-      this.enemies.push({cell:this.spawn,smart,delay:2+dt})
+    const cfg=this.config
+    for(const portal of this.portals){
+      if(!this.portalActive(portal))continue
+      portal.remaining-=dt
+      if(portal.remaining>0)continue
+      portal.remaining=Math.max(cfg.minInterval,cfg.spawnInterval-cfg.intervalReduction*this.level)
+      portal.spawned++
+      const smart=portal.spawned%2===0||this.level>=cfg.smartFromLevel
+      this.enemies.push({cell:portal.cell,smart,delay:2+dt})
       message='Enemy sighted. Stay away.'
     }
     this.enemies=this.enemies.filter(e=>{
       e.delay-=dt
       if(e.delay>0||this.end)return true
-      e.delay=Math.max(1,2.8-this.level*.15)
+      e.delay=Math.max(cfg.minStep,cfg.hunterStep-this.level*cfg.stepReduction)
       if(distance(e.cell,this.player)<=3){
         // Charge directly, including diagonals, with no mine avoidance.
         const dx=Math.sign(this.player.x-e.cell.x)
@@ -272,4 +360,5 @@ class Forest {
     return message
   }
 }
+Forest.settingsFor=settingsFor
 if(typeof module!=='undefined')module.exports=Forest

@@ -198,7 +198,7 @@ function draw(f,hover,pressed){
   if(hover)frame(g,hover,'#555',1)
   const pulse=(1+Math.cos(performance.now()/180))/2
   const red='rgb('+Math.round(165+90*pulse)+', 8, 20)'
-  if(f.spawnActive)frame(g,f.spawn,red,2.3+1.6*pulse)
+  for(const p of f.portals)if(f.portalActive(p))frame(g,p.cell,red,2.3+1.6*pulse)
   for(const e of f.enemies){
     const overClue=e.cell.open&&f.count(e.cell)>0
     const size=overClue?16:23
@@ -207,6 +207,6 @@ function draw(f,hover,pressed){
     if(e.smart)rect(g,'#ffd440',x-5,y-size*.42,10,3)
     frame(g,e.cell,red,2.3+1.6*pulse)
   }
-  const shared=f.spawnActive&&f.player===f.spawn||f.enemies.some(e=>e.cell===f.player)
+  const shared=f.portals.some(p=>f.portalActive(p)&&p.cell===f.player)||f.enemies.some(e=>e.cell===f.player)
   frame(g,f.player,'#0055e5',shared?1.4:2.7)
 }
