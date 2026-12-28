@@ -93,9 +93,16 @@ class Forest {
     const west=[6,2],ridge=[11,vary(2)]
     const lowerKey=config.alternateObjectiveChance>0&&rand()<config.alternateObjectiveChance,lowerGate=config.alternateObjectiveChance>0&&rand()<config.alternateObjectiveChance
     const flipX=config.mirrorChance>0&&rand()<config.mirrorChance,flipY=config.mirrorChance>0&&rand()<config.mirrorChance
-    const transform=([x,y])=>[flipX?24-x:x,flipY?11-y:y]
-    for(let y=0;y<12;y++)for(let x=0;x<25;x++){
-      const id=y*25+x
+    const width=this.width=config.portrait?23:25
+    const height=this.height=config.portrait?13:12
+    // Scale trail landmarks from the original 25 by 12 layout before mirroring.
+    const transform=([x,y])=>{
+      x=Math.round(x*(width-1)/24)
+      y=Math.round(y*(height-1)/11)
+      return [flipX?width-1-x:x,flipY?height-1-y:y]
+    }
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+      const id=y*width+x
       this.cells.set(id,{id,x,y,band:3})
     }
     // Trace a continuous easy route, with progressively denser shoulders.
@@ -175,7 +182,7 @@ class Forest {
     }
     this.reveal(this.player)
   }
-  at(x,y){return x>=0&&x<25?this.cells.get(y*25+x):undefined}
+  at(x,y){return x>=0&&x<this.width?this.cells.get(y*this.width+x):undefined}
   path(from,to,allowed){
     return this.pathTo(from,c=>c===to,allowed)
   }

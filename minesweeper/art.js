@@ -7,11 +7,11 @@ const resolution=()=>Math.max(2,Math.ceil(window.devicePixelRatio||1))
 // Rotate cell positions clockwise, leaving each tile's artwork upright.
 const boardView={
   portrait:false,
-  get cols(){return this.portrait?12:25},
-  get rows(){return this.portrait?25:12},
-  column(c){return this.portrait?11-c.y:c.x},
+  get cols(){return this.portrait?game.height:game.width},
+  get rows(){return this.portrait?game.width:game.height},
+  column(c){return this.portrait?game.height-1-c.y:c.x},
   row(c){return this.portrait?c.x:c.y},
-  cell(f,col,row){return this.portrait?f.at(row,11-col):f.at(col,row)}
+  cell(f,col,row){return this.portrait?f.at(row,f.height-1-col):f.at(col,row)}
 }
 function sizeMap(tile){
   const pixels=tile*resolution()
