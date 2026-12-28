@@ -13,13 +13,16 @@ const boardView={
   row(c){return this.portrait?c.x:c.y},
   cell(f,col,row){return this.portrait?f.at(row,f.height-1-col):f.at(col,row)}
 }
-function sizeMap(tile){
-  const pixels=tile*resolution()
+let iconAspect=1
+function sizeMap(tile,height=tile){
+  const pixels=Math.ceil(tile*resolution())
+  const vertical=Math.ceil(height*resolution())
+  iconAspect=tile/height
   map.width=pixels*boardView.cols
-  map.height=pixels*boardView.rows
+  map.height=vertical*boardView.rows
   map.style.width=tile*boardView.cols+'px'
-  map.style.height=tile*boardView.rows+'px'
-  ctx(map).setTransform(pixels/S,0,0,pixels/S,0,0)
+  map.style.height=height*boardView.rows+'px'
+  ctx(map).setTransform(pixels/S,0,0,vertical/S,0,0)
 }
 function rect(g,color,x,y,w,h){
   g.fillStyle=color
@@ -28,7 +31,9 @@ function rect(g,color,x,y,w,h){
 // All icons share a 24-unit view box.
 function sprite(g,name,x,y,size,mood){
   g.save()
-  g.translate(x-size/2,y-size/2)
+  g.translate(x,y)
+  if(g.canvas===map)g.scale(1,iconAspect)
+  g.translate(-size/2,-size/2)
   g.scale(size/24,size/24)
   g.lineCap='round'
   g.lineJoin='round'

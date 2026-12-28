@@ -93,8 +93,8 @@ class Forest {
     const west=[6,2],ridge=[11,vary(2)]
     const lowerKey=config.alternateObjectiveChance>0&&rand()<config.alternateObjectiveChance,lowerGate=config.alternateObjectiveChance>0&&rand()<config.alternateObjectiveChance
     const flipX=config.mirrorChance>0&&rand()<config.mirrorChance,flipY=config.mirrorChance>0&&rand()<config.mirrorChance
-    const width=this.width=config.portrait?23:25
-    const height=this.height=config.portrait?13:12
+    const width=this.width=config.portrait?22:25
+    const height=this.height=config.portrait?14:12
     // Scale trail landmarks from the original 25 by 12 layout before mirroring.
     const transform=([x,y])=>{
       x=Math.round(x*(width-1)/24)

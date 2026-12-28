@@ -209,15 +209,17 @@ function resize(){
   }
   const {cols,rows}=boardView
   const padding=innerWidth<=800||innerHeight<=650?32:38
-  // Compact layout reserves two lines for status and a 1px board inset.
-  const available=innerHeight-(mobile?106:innerHeight<=650?190:215)
-  const width=innerWidth-(mobile?6:64)
-  const fit=Math.min(48,Math.floor(width/cols),Math.floor(available/rows))
-  const tile=Math.max(mobile?16:24,fit)
-  sizeMap(tile)
-  const box=$('main')
-  box.style.height=(mobile?tile*rows:Math.min(tile*rows,Math.max(100,available)))+(mobile?2:8)+'px'
-  $('#window').style.width=(mobile?innerWidth:Math.min(innerWidth,tile*cols+padding))+'px'
+  const box=$('main'),panel=$('#window')
+  if(mobile)panel.style.width=innerWidth+'px'
+  // Measure the controls and margins separately from the resizable board.
+  const overhead=panel.getBoundingClientRect().height-box.getBoundingClientRect().height
+  const available=innerHeight-(mobile?Math.ceil(overhead)+2:innerHeight<=650?190:215)
+  const fit=Math.min(48,(innerWidth-64)/cols,available/rows)
+  const tile=mobile?Math.max(16,Math.min((box.clientWidth-2)/cols,available/rows)):Math.max(24,Math.floor(fit))
+  const height=portrait?Math.max(tile,Math.min(available/rows,tile*1.35)):tile
+  sizeMap(tile,height)
+  box.style.height=(mobile?height*rows:Math.min(tile*rows,Math.max(100,available)))+(mobile?2:8)+'px'
+  if(!mobile)panel.style.width=Math.min(innerWidth,tile*cols+padding)+'px'
   center()
   draw(game,hover)
 }
@@ -234,8 +236,8 @@ function start(level){
   pressedPointer=gesture=touch=hover=null
   $('#level').textContent='Lv. '+String(level).padStart(2,'0')
   select('Move')
-  resize()
   update()
+  resize()
   // Browsers may block sound until the first user gesture.
   if(firstLoad)game.events.add('start')
   else startChime()

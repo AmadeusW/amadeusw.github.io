@@ -30,7 +30,7 @@ main{box-shadow:var(--down);padding:4px;margin:12px 0;overflow:auto;scrollbar-wi
 #inventory button.selected{box-shadow:var(--down);background:#eee}
 #inventory button{padding:8px 12px;font-weight:bold;min-height:45px}
 #bar{color:black;align-items:stretch;margin-top:9px;gap:5px;font-size:15px}
-#bar span{min-width:0;display:flex;align-items:center;padding:4px;box-shadow:inset 1px 1px #808080,inset -1px -1px white;flex:1}
+#bar span{min-width:0;white-space:nowrap;overflow-x:auto;scrollbar-width:none;line-height:1.2em;height:calc(1.2em + 8px);padding:4px;box-shadow:inset 1px 1px #808080,inset -1px -1px white;flex:1}
 dialog{max-width:min(94vw,510px);padding:5px;line-height:1.4}
 dialog::backdrop{background:#0003}h2{margin:0;background:#000080;color:white;padding:5px;font-size:18px}
 section{padding:14px 20px 0;user-select:text}section p{margin:0 0 12px}#actions{padding:15px;gap:10px;flex-wrap:wrap;justify-content:center}

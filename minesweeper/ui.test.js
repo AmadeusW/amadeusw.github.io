@@ -201,15 +201,15 @@ test('a successful chord plays two movement beeps 65 ms apart',()=>{
   assert.deepEqual(notes,[[340,0],[340,.065]])
 })
 
-test('portrait forests display 13 by 23 and every tile remains reachable after rotation',()=>{
+test('portrait forests display 14 by 22 and every tile remains reachable after rotation',()=>{
   const Forest=require('./game')
   const game=new Forest(5,42,undefined,{...Forest.settingsFor(5),portrait:true})
   const art=require('node:fs').readFileSync(require.resolve('./art'),'utf8')
   const view=vm.runInNewContext(art.slice(art.indexOf('const boardView'),art.indexOf('function sizeMap'))+'boardView',{game})
-  assert.equal(game.cells.size,299)
+  assert.equal(game.cells.size,308)
   for(const portrait of [true,false]){
     view.portrait=portrait
-    assert.deepEqual([view.cols,view.rows],portrait?[13,23]:[23,13])
+    assert.deepEqual([view.cols,view.rows],portrait?[14,22]:[22,14])
     for(const c of game.cells.values()){
       assert.equal(view.cell(game,view.column(c),view.row(c)),c)
     }
