@@ -32,12 +32,17 @@ function board(coarse,saved,forest,cell={open:false}){
   return {tap,cell,actions}
 }
 
-test('single taps on covered tiles only toggle flags, even with compatibility mouse events',()=>{
-  const b=board(true)
-  b.tap()
-  assert.deepEqual(b.actions,['Flag'])
-  b.tap()
-  assert.deepEqual(b.actions,['Flag','Flag'])
+test('each tap advances one marker even with compatibility mouse events',()=>{
+  const Forest=require('./game')
+  const forest=new Forest(1,6673)
+  const cell=forest.player.near[0]
+  cell.open=false
+  const b=board(true,undefined,forest,cell)
+  for(const marker of ['Flag','Defuse','Scan',null]){
+    b.tap()
+    assert.equal(cell.flag?'Flag':cell.tool,marker)
+  }
+  assert.equal(b.actions.length,4)
 })
 
 test('downward swipes reveal, activate and chord once each',()=>{
@@ -50,7 +55,7 @@ test('downward swipes reveal, activate and chord once each',()=>{
 })
 
 test('desktop defaults to mouse and saved controls override pointer type',()=>{
-  for(const [coarse,saved,expected] of [[false,undefined,'Move'],[false,'touch','Flag'],[true,'mouse','Move']]){
+  for(const [coarse,saved,expected] of [[false,undefined,'Move'],[false,'touch','Cycle'],[true,'mouse','Move']]){
     const b=board(coarse,saved)
     b.tap()
     assert.deepEqual(b.actions,[expected])
@@ -194,4 +199,19 @@ test('a successful chord plays two movement beeps 65 ms apart',()=>{
   game.act(game.player,'Chord')
   vm.runInContext('playEvents(340)',context)
   assert.deepEqual(notes,[[340,0],[340,.065]])
+})
+
+test('portrait forests display 14 by 22 and every tile remains reachable after rotation',()=>{
+  const Forest=require('./game')
+  const game=new Forest(5,42,undefined,{...Forest.settingsFor(5),portrait:true})
+  const art=require('node:fs').readFileSync(require.resolve('./art'),'utf8')
+  const view=vm.runInNewContext(art.slice(art.indexOf('const boardView'),art.indexOf('function sizeMap'))+'boardView',{game})
+  assert.equal(game.cells.size,308)
+  for(const portrait of [true,false]){
+    view.portrait=portrait
+    assert.deepEqual([view.cols,view.rows],portrait?[14,22]:[22,14])
+    for(const c of game.cells.values()){
+      assert.equal(view.cell(game,view.column(c),view.row(c)),c)
+    }
+  }
 })

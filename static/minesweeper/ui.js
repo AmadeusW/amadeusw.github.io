@@ -103,14 +103,14 @@ const pickupTips={
   scan:'Right-click three times to set radar. Left-click to activate.'
 }
 const touchHints=new Map([
-  [flagHint,'Tap to walk or flag. Swipe down to uncover.'],
-  [modeHints.Flag,'Tap to toggle a flag.'],
+  [flagHint,'Tap to flag. Swipe to uncover.'],
+  [modeHints.Flag,'Tap to cycle markers.'],
   [modeHints.Defuse,'Swipe down on a covered tile to clear it.'],
   [modeHints.Scan,'Swipe down to scan a 3 × 3 area.'],
-  [eventHints['Flag set'],'Swipe down on a number to clear neighbors.'],
+  [eventHints['Flag set'],'Tap again to defuse or scan.'],
   [eventHints['Defuse set'],'Swipe down on the defuse icon to activate.'],
   [eventHints['Scan set'],'Swipe down on the radar icon to activate.'],
-  [eventHints['Remove the flag first'],'Tap the flag once to remove it.'],
+  [eventHints['Remove the flag first'],'Tap the flag to cycle markers.'],
   [eventHints['Choose a revealed tile'],'Swipe down on an open number.'],
   [pickupTips.kit,'Select Defuse. Swipe down to activate.'],
   [pickupTips.scan,'Select Scan. Swipe down to activate.']
@@ -196,9 +196,11 @@ function center(){
   box.scrollLeft=map.offsetLeft+map.clientWidth*(boardView.column(game.player)+.5)/boardView.cols-box.clientWidth/2
   box.scrollTop=map.offsetTop+map.clientHeight*(boardView.row(game.player)+.5)/boardView.rows-box.clientHeight/2
 }
+function mobileLayout(){
+  return innerWidth<=610||window.matchMedia('(pointer: coarse)').matches
+}
 function resize(){
-  const narrow=innerWidth<=610
-  const mobile=narrow||window.matchMedia('(pointer: coarse)').matches
+  const mobile=mobileLayout()
   const portrait=mobile&&innerHeight>innerWidth
   if(boardView.portrait!==portrait){
     pressedPointer=gesture=touch=hover=null
@@ -207,15 +209,17 @@ function resize(){
   }
   const {cols,rows}=boardView
   const padding=innerWidth<=800||innerHeight<=650?32:38
-  // Compact layout reserves two lines for status and a 1px board inset.
-  const available=innerHeight-(mobile?106:innerHeight<=650?190:215)
-  const width=innerWidth-(mobile?6:64)
-  const fit=Math.min(48,Math.floor(width/cols),Math.floor(available/rows))
-  const tile=Math.max(mobile?16:24,fit)
-  sizeMap(tile)
-  const box=$('main')
-  box.style.height=(mobile?tile*rows:Math.min(tile*rows,Math.max(100,available)))+(mobile?2:8)+'px'
-  $('#window').style.width=(mobile?innerWidth:Math.min(innerWidth,tile*cols+padding))+'px'
+  const box=$('main'),panel=$('#window')
+  if(mobile)panel.style.width=innerWidth+'px'
+  // Measure the controls and margins separately from the resizable board.
+  const overhead=panel.getBoundingClientRect().height-box.getBoundingClientRect().height
+  const available=innerHeight-(mobile?Math.ceil(overhead)+2:innerHeight<=650?190:215)
+  const fit=Math.min(48,(innerWidth-64)/cols,available/rows)
+  const tile=mobile?Math.max(16,Math.min((box.clientWidth-2)/cols,available/rows)):Math.max(24,Math.floor(fit))
+  const height=portrait?Math.max(tile,Math.min(available/rows,tile*1.35)):tile
+  sizeMap(tile,height)
+  box.style.height=(mobile?height*rows:Math.min(tile*rows,Math.max(100,available)))+(mobile?2:8)+'px'
+  if(!mobile)panel.style.width=Math.min(innerWidth,tile*cols+padding)+'px'
   center()
   draw(game,hover)
 }
@@ -227,12 +231,13 @@ function startChime(){
 }
 function start(level){
   const firstLoad=!game
-  game=new Forest(level,undefined,hunterOverride)
+  const portrait=mobileLayout()&&innerHeight>innerWidth
+  game=new Forest(level,undefined,hunterOverride,{...settingsFor(level),portrait})
   pressedPointer=gesture=touch=hover=null
   $('#level').textContent='Lv. '+String(level).padStart(2,'0')
   select('Move')
   update()
-  center()
+  resize()
   // Browsers may block sound until the first user gesture.
   if(firstLoad)game.events.add('start')
   else startChime()
@@ -243,7 +248,7 @@ function show(type){
   $('section').innerHTML=type==='help'?`
   <p><b>Find the key, then enter the stone gate.</b> The clock starts on your first move or tool use. A mine or a hunter ends your run.</p>
   <p><b>Move</b> with arrows, WASD or a left click. With touch controls (change in Pause), swipe down past the bottom edge of a covered tile to uncover it or use a selected tool. Swipe sideways to scroll. You can walk diagonally, cross exposed ground and step one tile into the unknown. Blank ground clears nearby safe tiles.</p>
-  <p><b>Numbers</b> count mines in the eight surrounding tiles. Tap once on open ground to walk and collect items, or on a covered tile to toggle a flag. With mouse controls, right-click a covered tile to cycle through flag, defuse, scan and clear. Left-click a defuse or scan icon to use it. Red exploded mines still count toward clues and act as flags. They are safe to cross.</p>
+  <p><b>Numbers</b> count mines in the eight surrounding tiles. Tap once on open ground to walk and collect items, or tap a covered tile to cycle through flag, defuse, radar and clear. Swipe down on a defuse or radar icon to activate it. With mouse controls, right-click a covered tile to cycle through flag, defuse, scan and clear. Left-click a defuse or scan icon to use it. Red exploded mines still count toward clues and act as flags. They are safe to cross.</p>
   <p><b>Press both mouse buttons</b> on a reachable open number with matching flags to move there and clear unflagged neighbors. A wrong flag can end the run. Swipe down on a revealed tile or press Space over it for the same action.</p>
   <p><b>Follow the clues.</b> Mine risks by terrain are ${game.config.mineRates.map(n=>Math.round(n*100)+"%").join(", ")}. The hidden key and gate lie on easy trails surrounded by intermediate tiles. The blue outline marks your position.</p>
   <p><b>Defuse</b> clears an adjacent tile. <b>Scan</b> surveys a 3 × 3 area. You automatically walk to a reachable safe neighbor before marking or using tools. Green frames mark pickups. Hourglasses add 20 seconds. Gold marks the key and gate. Pulsing red warns of a hunter or an active portal.</p>
@@ -343,7 +348,7 @@ window.onpointerup=e=>{
   if(e.clientY>=bottom&&dy>=5&&dy>dx){
     act(cell,cell.open?'Chord':cell.tool||mode)
   }else if(Math.hypot(dx,dy)<=8){
-    act(cell,cell.open?'Move':'Flag')
+    act(cell,cell.open?'Move':'Cycle')
   }
 }
 map.onmousedown=e=>{
@@ -408,7 +413,6 @@ document.onvisibilitychange=()=>{if(document.hidden&&game.started&&!game.end&&!m
 window.onresize=resize
 document.querySelectorAll('[data-icon]').forEach(c=>icon(c,c.dataset.icon))
 start(1)
-resize()
 let last=performance.now()
 setInterval(()=>{
   const now=performance.now(),dt=(now-last)/1000
