@@ -81,6 +81,7 @@ class Forest {
     this.scans=config.scans
     this.seconds=Math.max(config.minSeconds,config.seconds-config.secondsLostPerLevel*(level-config.timerStart))
     this.spawnLimit=spawnLimit??config.huntersPerPoint
+    this.events=new Set()
     this.enemies=[]
     this.cells=new Map()
     const rand=randomStream(seed)
@@ -225,6 +226,7 @@ class Forest {
         hit=true
       }else this.reveal(n)
     }
+    if(!hit)this.events.add('chord')
     return hit?this.lose('Mine hit'):message
   }
   lose(reason){
@@ -256,16 +258,19 @@ class Forest {
         const next=markerCycle[(markerCycle.indexOf(current??null)+1)%markerCycle.length]
         c.flag=next==='Flag'
         c.tool=c.flag?null:next
+        this.events.add(c.tool?'setTool':'flag')
         return pickup||(next?next+' set':'Marker cleared')
       }
       if(mode==='Flag'){
         c.flag=!c.flag
+        this.events.add('flag')
         c.tool=null
         return pickup||(c.flag?'Flag set':'Flag removed')
       }
     }
     if(mode==='Scan'){
       if([c,...c.near].every(n=>n.open||n.scanned))return 'Already surveyed'
+      this.events.add('use')
       this.scans--
       for(const n of [c,...c.near]){
         n.tool=null
@@ -277,6 +282,7 @@ class Forest {
       return 'Area scanned'
     }
     if(mode==='Defuse'){
+      this.events.add('use')
       this.kits--
       this.started=true
       const mined=c.mine
@@ -296,6 +302,7 @@ class Forest {
       this.started=true
       if(step===this.gate&&!this.hasKey){
         this.reveal(step)
+        this.events.add('locked')
         return 'Gate locked'
       }
       this.player=step
@@ -309,12 +316,22 @@ class Forest {
         message=this.lose('Caught by a hunter')
         break
       }
-      if(step.item==='key'){this.hasKey=true;message='Key found!'}
-      if(goodies.includes(step.item))this.lastPickup=step.item
-      if(step.item==='hourglass'){this.seconds+=20;message='+20 seconds'}
-      if(step.item==='kit'){this.kits+=2;message='+2 defuse kits'}
-      if(step.item==='scan'){this.scans++;message='+1 scan'}
-      if(step.item==='gate')this.end='Escaped'
+      if(step.item==='key'){
+        this.events.add('key')
+        this.hasKey=true
+        message='Key found!'
+      }
+      if(goodies.includes(step.item)){
+        this.events.add('pickup')
+        this.lastPickup=step.item
+      }
+      if(step.item==='hourglass'){this.seconds+=20}
+      if(step.item==='kit'){this.kits++}
+      if(step.item==='scan'){this.scans++}
+      if(step.item==='gate'){
+        this.events.add('escape')
+        this.end='Escaped'
+      }
       if(step.item!=='spawn')step.item=null
     }
     return message
@@ -330,6 +347,7 @@ class Forest {
       portal.remaining-=dt
       if(portal.remaining>0)continue
       portal.remaining=Math.max(cfg.minInterval,cfg.spawnInterval-cfg.intervalReduction*this.level)
+      this.events.add('spawn')
       portal.spawned++
       const smart=portal.spawned%2===0||this.level>=cfg.smartFromLevel
       this.enemies.push({cell:portal.cell,smart,delay:2+dt})
@@ -351,9 +369,11 @@ class Forest {
       }
       if(liveMine(e.cell)){
         this.explode(e.cell)
+        this.events.add('bang')
         message='Hunter hit a mine!'
         return false
       }
+      this.events.add('step')
       if(e.cell===this.player){message=this.lose('Caught by a hunter');return false}
       return true
     })

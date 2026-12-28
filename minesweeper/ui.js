@@ -1,4 +1,4 @@
-let gesture,touch,pressedPointer,pendingTap
+let gesture,touch,pressedPointer
 let touchInput=window.matchMedia('(pointer: coarse)').matches
 try{
   const saved=localStorage.getItem('boardControls')
@@ -14,14 +14,14 @@ const modeHints={
   Scan:'Click a tile to scan a 3 × 3 area.'
 }
 const eventHints={
-  'Flag set':'Left + right click a number with matching flags to clear neighbors.',
-  'Defuse set':'Left click the defuse icon to activate.',
-  'Scan set':'Left click the radar icon to activate.',
+  'Flag set':'Left + right click a number to clear unflagged neighbors.',
+  'Defuse set':'Left click the defuser to activate.',
+  'Scan set':'Left click the radar to activate.',
   'Remove the flag first':'Press 2 and click the flagged tile to remove it.',
   'Clear a connected path first':'Reveal tiles beside the open path.',
   'Clear a path to a tile beside the target first':'Reveal a tile next to the target.',
   'Choose a revealed tile':'Click both buttons on an open number.',
-  'Match the number with flags first':'Match the number of flags to the number on the tile.',
+  'Match the number with flags first':'Match the number of neighboring flags to this number.',
   'Choose a covered tile':'Choose a covered tile.',
   'Already surveyed':'Choose an area with unscanned tiles.',
   'No kits left':'Collect a green bag to replenish defuses.',
@@ -31,39 +31,94 @@ const eventHints={
   'Hunter hit a mine!':'Hunter hit a mine!'
 }
 const modal=$('dialog')
-function beep(freq){
+function beep(freq,delay=0,duration=.16,end=freq,type='triangle',volume=.09){
   if(muted||!window.AudioContext)return
-  audio??=new AudioContext()
+  audio??=new window.AudioContext()
   const osc=audio.createOscillator(),gain=audio.createGain()
-  osc.type='triangle'
-  osc.frequency.value=freq
-  gain.gain.value=.09
-  gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.16)
+  const start=audio.currentTime+delay,stop=start+duration
+  osc.type=type
+  osc.frequency.setValueAtTime(freq,start)
+  osc.frequency.exponentialRampToValueAtTime(end,stop)
+  gain.gain.setValueAtTime(0,start)
+  gain.gain.linearRampToValueAtTime(volume,start+.006)
+  gain.gain.exponentialRampToValueAtTime(.001,stop)
   osc.connect(gain).connect(audio.destination)
-  osc.start()
-  osc.stop(audio.currentTime+.17)
+  osc.start(start)
+  osc.stop(stop)
+}
+function playEvents(fallback){
+  // Group simultaneous footsteps and pickups so they don't stack in volume.
+  const events=game.events
+  if(game.end==='Mine hit'){
+    beep(330,0,.23,220)
+    beep(220,.15,.55,75,'triangle',.15)
+  }else if(game.end==='Caught by a hunter'){
+    beep(135,0,.45,45,'sawtooth',.08)
+  }else{
+    const escape=events.has('escape')
+    const key=escape||events.has('key')
+    if(events.has('locked')){
+      beep(660,0,.13,740)
+      beep(990,.08,.16)
+      beep(550,.17,.19)
+      beep(330,.27,.32)
+    }else if(key||events.has('pickup')){
+      beep(660,0,.13,740)
+      beep(990,.08,.25)
+      if(key)beep(1320,.16,.32)
+      if(escape)beep(1650,.24,.45)
+    }
+    if(events.has('use')){
+      const delay=key ? .29 : events.has('pickup') ? .21 : 0
+      beep(440,delay,.18,880)
+      beep(1320,delay+.1,.16,1100,'sine')
+    }
+    if(events.has('spawn')){
+      beep(180,0,.7,52,'sawtooth',.06)
+      beep(187,0,.7,57,'triangle',.1)
+    }
+    if(events.has('step')){
+      beep(145,0,.17,48,'triangle',.14)
+      beep(95,.07,.12,56,'sawtooth',.025)
+    }
+    if(events.has('bang')){
+      beep(320,0,.24,35,'sawtooth',.13)
+      beep(130,0,.32,40,'sine',.2)
+      beep(780,.09,.17)
+      beep(1170,.17,.28)
+    }
+    if(events.has('chord')){
+      beep(340)
+      beep(340,.065)
+    }
+    if(events.has('flag'))beep(285,0,.12)
+    if(events.has('setTool'))beep(420,0,.14)
+    if(events.has('start')&&events.size===1)startChime()
+    if(!events.size&&fallback)beep(fallback)
+  }
+  events.clear()
 }
 const pickupTips={
   kit:'Right-click twice to set Defuse. Left-click to activate.',
   scan:'Right-click three times to set radar. Left-click to activate.'
 }
 const touchHints=new Map([
-  [flagHint,'Tap to toggle a flag. Double-tap or swipe down to uncover.'],
+  [flagHint,'Tap to walk or flag. Swipe down to uncover.'],
   [modeHints.Flag,'Tap to toggle a flag.'],
-  [modeHints.Defuse,'Double-tap a covered tile to clear it.'],
-  [modeHints.Scan,'Double-tap to scan a 3 × 3 area.'],
-  [eventHints['Flag set'],'Double-tap a matching number to clear neighbors.'],
-  [eventHints['Defuse set'],'Double-tap the defuse icon to activate.'],
-  [eventHints['Scan set'],'Double-tap the radar icon to activate.'],
+  [modeHints.Defuse,'Swipe down on a covered tile to clear it.'],
+  [modeHints.Scan,'Swipe down to scan a 3 × 3 area.'],
+  [eventHints['Flag set'],'Swipe down on a number to clear neighbors.'],
+  [eventHints['Defuse set'],'Swipe down on the defuse icon to activate.'],
+  [eventHints['Scan set'],'Swipe down on the radar icon to activate.'],
   [eventHints['Remove the flag first'],'Tap the flag once to remove it.'],
-  [eventHints['Choose a revealed tile'],'Double-tap an open number.'],
-  [pickupTips.kit,'Select Defuse. Double-tap to activate.'],
-  [pickupTips.scan,'Select Scan. Double-tap to activate.']
+  [eventHints['Choose a revealed tile'],'Swipe down on an open number.'],
+  [pickupTips.kit,'Select Defuse. Swipe down to activate.'],
+  [pickupTips.scan,'Select Scan. Swipe down to activate.']
 ])
 const pickupStatus={
-  kit:'Defuse kit picked up. +2 defuses.',
-  scan:'Radar picked up. +1 scan.',
-  hourglass:'Hourglass picked up. +20 seconds.'
+  kit:'Defuse kit picked up.',
+  scan:'Radar picked up.',
+  hourglass:'+20 seconds.'
 }
 const spawnWarning='Enemy spawn location found. Stay vigilant.'
 const enemyWarning='Enemy sighted. Stay away.'
@@ -146,7 +201,6 @@ function resize(){
   const mobile=narrow||window.matchMedia('(pointer: coarse)').matches
   const portrait=mobile&&innerHeight>innerWidth
   if(boardView.portrait!==portrait){
-    clearTap()
     pressedPointer=gesture=touch=hover=null
     updateFace()
     boardView.portrait=portrait
@@ -165,24 +219,32 @@ function resize(){
   center()
   draw(game,hover)
 }
+function startChime(){
+  beep(440,0,.16)
+  beep(554,.09,.16)
+  beep(660,.18,.18)
+  beep(880,.32,.38)
+}
 function start(level){
-  clearTap()
+  const firstLoad=!game
   game=new Forest(level,undefined,hunterOverride)
   pressedPointer=gesture=touch=hover=null
   $('#level').textContent='Lv. '+String(level).padStart(2,'0')
   select('Move')
   update()
   center()
+  // Browsers may block sound until the first user gesture.
+  if(firstLoad)game.events.add('start')
+  else startChime()
 }
 function show(type){
-  clearTap()
   const win=game.end==='Escaped'
   $('h2').textContent=type==='help'?'How to play':type==='pause'?'Paused':game.end
   $('section').innerHTML=type==='help'?`
   <p><b>Find the key, then enter the stone gate.</b> The clock starts on your first move or tool use. A mine or a hunter ends your run.</p>
-  <p><b>Move</b> with arrows, WASD or a left click. With touch controls (change in Pause), double-tap or swipe down on a covered tile to uncover it or use a selected tool. Swipe sideways to scroll. You can walk diagonally, cross exposed ground and step one tile into the unknown. Blank ground clears nearby safe tiles.</p>
-  <p><b>Numbers</b> count mines in the eight surrounding tiles. Tap once to toggle a flag. With mouse controls, right-click a covered tile to cycle through flag, defuse, scan and clear. Left-click a defuse or scan icon to use it. Red exploded mines still count toward clues and act as flags. They are safe to cross.</p>
-  <p><b>Press both mouse buttons</b> on a reachable open number with matching flags to move there and clear unflagged neighbors. A wrong flag can end the run. Double-tap or swipe down on a revealed tile or press Space over it for the same action.</p>
+  <p><b>Move</b> with arrows, WASD or a left click. With touch controls (change in Pause), swipe down past the bottom edge of a covered tile to uncover it or use a selected tool. Swipe sideways to scroll. You can walk diagonally, cross exposed ground and step one tile into the unknown. Blank ground clears nearby safe tiles.</p>
+  <p><b>Numbers</b> count mines in the eight surrounding tiles. Tap once on open ground to walk and collect items, or on a covered tile to toggle a flag. With mouse controls, right-click a covered tile to cycle through flag, defuse, scan and clear. Left-click a defuse or scan icon to use it. Red exploded mines still count toward clues and act as flags. They are safe to cross.</p>
+  <p><b>Press both mouse buttons</b> on a reachable open number with matching flags to move there and clear unflagged neighbors. A wrong flag can end the run. Swipe down on a revealed tile or press Space over it for the same action.</p>
   <p><b>Follow the clues.</b> Mine risks by terrain are ${game.config.mineRates.map(n=>Math.round(n*100)+"%").join(", ")}. The hidden key and gate lie on easy trails surrounded by intermediate tiles. The blue outline marks your position.</p>
   <p><b>Defuse</b> clears an adjacent tile. <b>Scan</b> surveys a 3 × 3 area. You automatically walk to a reachable safe neighbor before marking or using tools. Green frames mark pickups. Hourglasses add 20 seconds. Gold marks the key and gate. Pulsing red warns of a hunter or an active portal.</p>
   <p><b>Hunters</b> appear ${game.config.firstSpawn} seconds after you reveal a portal. Gold-marked hunters avoid mines at a distance. Within three tiles, every hunter charges directly at you. Change the number per portal in Pause.</p>
@@ -221,7 +283,7 @@ function show(type){
   function add(title,fn){
     const b=document.createElement('button')
     b.textContent=title
-    b.onclick=()=>{modal.close();beep(520);fn?.()}
+    b.onclick=()=>{modal.close();if(fn)fn();else beep(520)}
     actions.append(b)
   }
   if(type==='help')add('Got it')
@@ -238,13 +300,12 @@ function act(cell,tool=mode){
   const active=game.portals.filter(p=>game.portalActive(p)).length
   let msg=game.act(cell,tool)
   if(game.portals.filter(p=>game.portalActive(p)).length>active)msg=spawnWarning
-  beep(game.end&&game.end!=='Escaped'?95:game.hasKey?600:340)
+  playEvents(340)
   if(old!==game.player&&tool!=='Cycle')center()
   select(tool==='Scan'||tool==='Defuse'?'Move':mode,msg)
   update()
 }
-function target(e){
-  const r=map.getBoundingClientRect()
+function target(e,r=map.getBoundingClientRect()){
   const col=Math.floor((e.clientX-r.left)*boardView.cols/r.width)
   const row=Math.floor((e.clientY-r.top)*boardView.rows/r.height)
   return boardView.cell(game,col,row)
@@ -258,7 +319,11 @@ map.onpointerdown=e=>{
     // Suppress compatibility mouse events so a tap acts only once.
     e.preventDefault()
     if(!e.isPrimary){cancelPress();return}
-    touch={cell:target(e),x:e.clientX,y:e.clientY}
+    const rect=map.getBoundingClientRect()
+    const cell=target(e,rect)
+    if(!cell)return
+    const bottom=rect.top+(boardView.row(cell)+1)*rect.height/boardView.rows
+    touch={cell,x:e.clientX,y:e.clientY,bottom}
   }
   pressedPointer=e.pointerId
   updateFace()
@@ -267,38 +332,18 @@ function releaseFace(){
   pressedPointer=null
   updateFace()
 }
-// Wait briefly before flagging so a double-tap never places a marker first.
-function clearTap(){
-  clearTimeout(pendingTap?.timer)
-  pendingTap=null
-}
-function commitTap(){
-  const cell=pendingTap?.cell
-  clearTap()
-  if(cell&&!cell.open)act(cell,'Flag')
-}
-function activateTile(cell){
-  act(cell,cell.open?'Chord':cell.tool||mode)
-}
 window.onpointerup=e=>{
   if(e.pointerId!==pressedPointer)return
   releaseFace()
   if(!touch)return
-  const {cell,x,y}=touch
+  const {cell,x,y,bottom}=touch
   touch=null
-  if(!cell)return
   const dx=Math.abs(e.clientX-x),dy=e.clientY-y
-  if(Math.hypot(dx,dy)<=8){
-    if(pendingTap?.cell===cell){
-      clearTap()
-      activateTile(cell)
-    }else{
-      commitTap()
-      pendingTap={cell,timer:setTimeout(commitTap,300)}
-    }
-  }else if(dy>=16&&dy>dx){
-    commitTap()
-    activateTile(cell)
+  // Ignore small finger movements near the edge of a tile.
+  if(e.clientY>=bottom&&dy>=5&&dy>dx){
+    act(cell,cell.open?'Chord':cell.tool||mode)
+  }else if(Math.hypot(dx,dy)<=8){
+    act(cell,cell.open?'Move':'Flag')
   }
 }
 map.onmousedown=e=>{
@@ -320,7 +365,6 @@ window.onmouseup=e=>{
   act(cell,chord?'Chord':button===2?'Cycle':cell.tool||mode)
 }
 function cancelPress(){
-  clearTap()
   touch=null
   gesture=null
   releaseFace()
@@ -372,7 +416,7 @@ setInterval(()=>{
   if(modal.open||!game.started||game.end)return
   const msg=game.tick(dt)
   if(msg||game.end)showStatus(msg)
-  if(msg)beep(135)
+  playEvents()
   if(msg||game.end)update()
   else{
     timer()
